@@ -1,0 +1,15 @@
+{
+  "name": "gakuloader-registry",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Official and curated plugin registry, schemas, validation tools, and GitHub topic crawler for the GakuLoader Plugin Marketplace.",
+  "scripts": {
+    "validate": "node scripts/validate-registry.mjs",
+    "test": "node scripts/test-registry.mjs",
+    "crawl": "node scripts/crawl-github-tags.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

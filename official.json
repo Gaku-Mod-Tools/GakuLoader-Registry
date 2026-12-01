@@ -1,0 +1,122 @@
+{
+  "schema": "gakuloader-registry/1",
+  "feed": "official",
+  "updatedAt": "2026-12-01T14:00:00Z",
+  "signing": {
+    "algorithm": "Ed25519",
+    "domainPrefix": "gakuloader release",
+    "publicKeyBase64": "NbiL01bQ9zjJsiCPZ2e1yToLGgnx/IhetcalK8yeOPQ=",
+    "signatureFormat": "<domainPrefix> <version>\\n<SHA256SUMS.txt>"
+  },
+  "packages": [
+    {
+      "id": "gakuloader.core",
+      "kind": "loader",
+      "systemPlugin": false,
+      "name": "GakuLoader",
+      "localizedNames": {
+        "zh-Hans": "GakuLoader 插件加载器",
+        "ja": "GakuLoader プラグインローダー"
+      },
+      "summary": "Native x64 DLL plugin loader, F1 management overlay, and atomic self-updater for Gakumas PC.",
+      "localizedSummaries": {
+        "en": "Native x64 DLL plugin loader, F1 management overlay, and atomic self-updater for Gakumas PC.",
+        "zh-Hans": "面向《学园偶像大师》PC 版的原生 x64 DLL 插件加载器、F1 管理面板与原子自更新宿主。",
+        "ja": "学園アイドルマスター PC 版向けのネイティブ x64 DLL プラグインローダー、F1 管理オーバーレイおよびアトミック自己更新ホスト。"
+      },
+      "authors": [
+        "Gaku-Mod-Tools"
+      ],
+      "license": "GPL-3.0-only",
+      "categories": [
+        "core",
+        "loader"
+      ],
+      "tags": [
+        "loader",
+        "host",
+        "updater"
+      ],
+      "repository": "https://github.com/Gaku-Mod-Tools/GakuLoader",
+      "manifestUrl": "https://raw.githubusercontent.com/Gaku-Mod-Tools/GakuLoader/main/gakuloader-plugin.json",
+      "compatibility": {
+        "abiVersion": 1
+      },
+      "dependencies": [],
+      "conflicts": [],
+      "release": {
+        "provider": "github-releases",
+        "assetPattern": "GakuLoader-*-win-x64.zip",
+        "prereleaseAssetPattern": "GakuLoader-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt",
+        "signatureAsset": "SHA256SUMS.sig",
+        "requiresEd25519Signature": true
+      },
+      "install": {
+        "layout": "game-root-allowlist",
+        "allowlist": [
+          "version.dll",
+          "WebView2Loader.dll",
+          "LICENSE",
+          "THIRD_PARTY_NOTICES.md",
+          "LICENSES/*",
+          "deps/*",
+          "GakuLoader/tools/GakuUpdater.exe"
+        ]
+      },
+      "latest": null
+    },
+    {
+      "id": "gaku.market",
+      "kind": "system-plugin",
+      "systemPlugin": true,
+      "name": "GakuMarket",
+      "localizedNames": {
+        "zh-Hans": "GakuMarket 插件市场",
+        "ja": "GakuMarket プラグインマーケット"
+      },
+      "summary": "Official WebView2 plugin marketplace, dependency resolver, and update stager for GakuLoader.",
+      "localizedSummaries": {
+        "en": "Official WebView2 plugin marketplace, dependency resolver, and update stager for GakuLoader.",
+        "zh-Hans": "GakuLoader 官方 WebView2 插件市场、依赖解析与原子更新暂存系统插件。",
+        "ja": "GakuLoader 公式 WebView2 プラグインマーケット・依存解決・更新ステージングシステムプラグイン。"
+      },
+      "authors": [
+        "Gaku-Mod-Tools"
+      ],
+      "license": "MIT",
+      "categories": [
+        "system",
+        "marketplace"
+      ],
+      "tags": [
+        "market",
+        "updater",
+        "system-plugin"
+      ],
+      "repository": "https://github.com/Gaku-Mod-Tools/GakuMarket",
+      "manifestUrl": "https://raw.githubusercontent.com/Gaku-Mod-Tools/GakuMarket/main/gakuloader-plugin.json",
+      "compatibility": {
+        "minLoaderVersion": ">=1.2.0",
+        "abiVersion": 1
+      },
+      "dependencies": [],
+      "conflicts": [],
+      "release": {
+        "provider": "github-releases",
+        "assetPattern": "GakuMarket-*-win-x64.zip",
+        "prereleaseAssetPattern": "GakuMarket-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt",
+        "signatureAsset": "SHA256SUMS.sig",
+        "requiresEd25519Signature": true
+      },
+      "install": {
+        "layout": "plugins-root",
+        "entryDll": "GakuMarket.dll",
+        "auxiliaryDlls": [],
+        "preservePaths": []
+      },
+      "latest": null
+    }
+  ]
+}
