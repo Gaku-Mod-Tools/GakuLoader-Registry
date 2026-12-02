@@ -74,6 +74,9 @@ test('live repository official.json, curated.json, and withdrawn.json pass valid
 test('standalone plugin, system-plugin, and loader manifests validate cleanly', () => {
   assert.deepEqual(validatePluginManifest(makeValidPluginManifest()), []);
 
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest({ maintainers: [] })), []);
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest({ maintainers: ['crested-ezios'] })), []);
+
   const sysPlugin = makeValidPluginManifest({
     id: 'gaku.market',
     kind: 'system-plugin',
@@ -124,6 +127,8 @@ test('manifest validation rejects invalid schemas, IDs, URLs, traversal, and Sem
     ['self dependency', { dependencies: [{ id: 'sample.plugin', versionRange: '>=1.0.0', kind: 'required' }] }],
     ['bad dependency kind', { dependencies: [{ id: 'other.plugin', versionRange: '>=1.0.0', kind: 'peer' }] }],
     ['loader allowlist traversal', { kind: 'loader', install: { layout: 'game-root-allowlist', allowlist: ['../version.dll'] } }],
+    ['non-array maintainers', { maintainers: 'crested-ezios' }],
+    ['empty string in maintainers', { maintainers: [''] }],
   ];
 
   for (const [label, overrides] of badCases) {

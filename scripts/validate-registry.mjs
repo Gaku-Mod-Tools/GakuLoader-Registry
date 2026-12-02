@@ -303,6 +303,7 @@ export function validatePluginManifest(manifest, sourceLabel = 'gakuloader-plugi
   checkLocalizedMap(manifest.localizedNames, 'localizedNames', errors, sourceLabel);
   checkLocalizedMap(manifest.localizedSummaries, 'localizedSummaries', errors, sourceLabel);
   checkStringArray(manifest.authors, 'authors', errors, sourceLabel, { requiredNonEmpty: true });
+  checkStringArray(manifest.maintainers, 'maintainers', errors, sourceLabel);
   if (!isNonEmptyString(manifest.license)) {
     errors.push(`${sourceLabel}: license must be a non-empty string`);
   }
@@ -446,6 +447,7 @@ export function validateRegistryFeed(data, expectedFeed, sourceLabel = `${expect
     checkLocalizedMap(pkg.localizedNames, 'localizedNames', errors, ctx);
     checkLocalizedMap(pkg.localizedSummaries, 'localizedSummaries', errors, ctx);
     checkStringArray(pkg.authors, 'authors', errors, ctx, { requiredNonEmpty: true });
+    checkStringArray(pkg.maintainers, 'maintainers', errors, ctx);
     if (!isNonEmptyString(pkg.license)) errors.push(`${ctx}: license is required`);
     checkStringArray(pkg.categories, 'categories', errors, ctx);
     checkStringArray(pkg.tags, 'tags', errors, ctx);

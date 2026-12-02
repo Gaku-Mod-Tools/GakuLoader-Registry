@@ -16,9 +16,9 @@
         "ja": "GakuLoader 向けのカスタム VMD・モーション再生、表情リターゲット、カメラおよびステージスタジオプラグイン。"
       },
       "authors": [
-        "GakuMotion Contributors",
         "crested-ezios"
       ],
+      "maintainers": [],
       "license": "MIT",
       "categories": [
         "animation",
@@ -78,9 +78,9 @@
         "ja": "GakuLoader 向けのネイティブ多形式オーディオデコーダー、空間 DSP グラフおよびオフライン WAV レンダラープラグイン。"
       },
       "authors": [
-        "GakuAudio Contributors",
         "crested-ezios"
       ],
+      "maintainers": [],
       "license": "MIT",
       "categories": [
         "audio"
@@ -127,9 +127,9 @@
         "ja": "GakuLoader 向けのマルチ解像度オフスクリーン撮影および ACES グリーンスクリーン透過プラグイン。"
       },
       "authors": [
-        "ScreenshotManager Contributors",
         "crested-ezios"
       ],
+      "maintainers": [],
       "license": "MIT",
       "categories": [
         "capture",
@@ -183,9 +183,9 @@
         "ja": "GakuLoader 向けの 4K ロックステップ録画および FFmpeg 合成プラグイン。"
       },
       "authors": [
-        "VideoExporter Contributors",
         "crested-ezios"
       ],
+      "maintainers": [],
       "license": "MIT",
       "categories": [
         "capture",
@@ -248,9 +248,9 @@
         "ja": "GakuMotion がオンデマンドで読み込むオプションの Windows x64 ネイティブ Burst Swing 物理コンパニオンライブラリ。"
       },
       "authors": [
-        "GakuBurstBridge Contributors",
         "crested-ezios"
       ],
+      "maintainers": [],
       "license": "MIT",
       "categories": [
         "physics",
@@ -304,9 +304,9 @@
         "ja": "GakuLoader 向けの読み取り専用 UI プローブ、仮想入力、HTTP/MCP 自動化ブリッジプラグイン。"
       },
       "authors": [
-        "GakuAutoTools Contributors",
         "crested-ezios"
       ],
+      "maintainers": [],
       "license": "MIT",
       "categories": [
         "automation",
@@ -352,7 +352,9 @@
         "zh-Hans": "在 GakuLoader 宿主内协同承载 gkms-localify-dmm-RE 运行时与 DXGI SwapChain 叠加层。"
       },
       "authors": [
-        "chihya72",
+        "chihya72"
+      ],
+      "maintainers": [
         "crested-ezios"
       ],
       "license": "MIT",

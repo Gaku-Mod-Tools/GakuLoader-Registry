@@ -25,8 +25,9 @@
         "ja": "学園アイドルマスター PC 版向けのネイティブ x64 DLL プラグインローダー、F1 管理オーバーレイおよびアトミック自己更新ホスト。"
       },
       "authors": [
-        "Gaku-Mod-Tools"
+        "crested-ezios"
       ],
+      "maintainers": [],
       "license": "GPL-3.0-only",
       "categories": [
         "core",
@@ -75,15 +76,17 @@
         "zh-Hans": "GakuMarket 插件市场",
         "ja": "GakuMarket プラグインマーケット"
       },
-      "summary": "Official WebView2 plugin marketplace, dependency resolver, and update stager for GakuLoader.",
+      "summary": "Official GakuLoader plugin marketplace and atomic self-update manager.",
       "localizedSummaries": {
-        "en": "Official WebView2 plugin marketplace, dependency resolver, and update stager for GakuLoader.",
-        "zh-Hans": "GakuLoader 官方 WebView2 插件市场、依赖解析与原子更新暂存系统插件。",
-        "ja": "GakuLoader 公式 WebView2 プラグインマーケット・依存解決・更新ステージングシステムプラグイン。"
+        "en": "Official GakuLoader plugin marketplace and atomic self-update manager.",
+        "zh-Hans": "GakuLoader 官方插件市场与原子自更新管理插件。",
+        "zh-Hant": "GakuLoader 官方外掛市集與原子自更新管理外掛。",
+        "ja": "GakuLoader 公式プラグインマーケットおよびアトミック自動更新管理プラグイン。"
       },
       "authors": [
-        "Gaku-Mod-Tools"
+        "crested-ezios"
       ],
+      "maintainers": [],
       "license": "MIT",
       "categories": [
         "system",
