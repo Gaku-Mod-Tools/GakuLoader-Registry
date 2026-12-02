@@ -33,8 +33,8 @@
         "stage"
       ],
       "repository": "https://github.com/crested-ezios/GakuMotion",
-      "defaultBranch": "dev",
-      "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuMotion/dev/gakuloader-plugin.json",
+      "defaultBranch": "main",
+      "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuMotion/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
         "abiVersion": 1
@@ -263,8 +263,8 @@
         "gakumotion"
       ],
       "repository": "https://github.com/crested-ezios/GakuBurstBridge",
-      "defaultBranch": "dev",
-      "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuBurstBridge/dev/gakuloader-plugin.json",
+      "defaultBranch": "main",
+      "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuBurstBridge/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
         "abiVersion": 1

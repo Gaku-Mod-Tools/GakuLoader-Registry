@@ -57,7 +57,12 @@ async function resolveReleaseRecord(release, manifest, fetchText) {
   if (!patternStr) return null;
 
   const pattern = globToRegExp(patternStr);
-  const matchedAsset = assets.find((a) => a && typeof a.name === 'string' && pattern.test(a.name));
+  const matchingAssets = assets.filter((a) => a && typeof a.name === 'string' && pattern.test(a.name));
+  const prefersStandalone = !/all-in-one/i.test(patternStr);
+  const matchedAsset =
+    (prefersStandalone ? matchingAssets.find((a) => !/all-in-one/i.test(a.name)) : null) ??
+    matchingAssets[0] ??
+    null;
   if (!matchedAsset) return null;
 
   const checksumName = manifest.release?.checksumAsset ?? 'SHA256SUMS.txt';
