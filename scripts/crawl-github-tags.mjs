@@ -183,6 +183,9 @@ function createOfflineProvider(fixtureData) {
     async fetchText(url) {
       return fixtureData.textAssets?.[url] ?? null;
     },
+    async fetchOwnerProfile(login) {
+      return fixtureData.owners?.[login] ?? null;
+    },
   };
 }
 
@@ -246,11 +249,29 @@ function createGitHubProvider(token) {
       if (!res.ok) return null;
       return res.text();
     },
+    async fetchOwnerProfile(login) {
+      if (!login) return null;
+      const data = await fetchJson(`https://api.github.com/users/${encodeURIComponent(login)}`);
+      if (!data) return null;
+      return {
+        login: data.login || login,
+        ...(data.name ? { displayName: data.name } : {}),
+        ...(data.avatar_url ? { avatarUrl: data.avatar_url } : {}),
+        ...(data.html_url ? { profileUrl: data.html_url } : {}),
+      };
+    },
   };
 }
 
 export async function runCrawl({ provider, topics = DISCOVERY_TOPICS, previousTagged = null, logger = console }) {
   const repoMap = new Map();
+  const prevAddedAt = new Map();
+  for (const prevRepo of previousTagged?.repositories ?? []) {
+    if (prevRepo?.fullName && prevRepo?.addedAt) {
+      prevAddedAt.set(prevRepo.fullName.toLowerCase(), prevRepo.addedAt);
+    }
+  }
+  const ownerCache = new Map();
 
   for (const topic of topics) {
     const found = await provider.searchByTopic(topic);
@@ -313,6 +334,30 @@ export async function runCrawl({ provider, topics = DISCOVERY_TOPICS, previousTa
       : [...matchedTopics];
     repoTopics.sort();
 
+    const ownerLogin = repo.owner?.login || repo.full_name.split('/')[0];
+    let ownerProfile = null;
+    if (ownerLogin) {
+      const cacheKey = ownerLogin.toLowerCase();
+      if (!ownerCache.has(cacheKey)) {
+        let fetched = null;
+        if (typeof provider.fetchOwnerProfile === 'function') {
+          try {
+            fetched = await provider.fetchOwnerProfile(ownerLogin);
+          } catch {
+            fetched = null;
+          }
+        }
+        ownerCache.set(cacheKey, fetched || {
+          login: ownerLogin,
+          ...(repo.owner?.avatar_url ? { avatarUrl: repo.owner.avatar_url } : {}),
+          ...(repo.owner?.html_url ? { profileUrl: repo.owner.html_url } : { profileUrl: `https://github.com/${ownerLogin}` }),
+        });
+      }
+      ownerProfile = ownerCache.get(cacheKey);
+    }
+
+    const addedAt = prevAddedAt.get(repo.full_name.toLowerCase()) || provider.generatedAt;
+
     repositories.push({
       fullName: repo.full_name,
       repositoryUrl: repo.html_url || `https://github.com/${repo.full_name}`,
@@ -320,6 +365,8 @@ export async function runCrawl({ provider, topics = DISCOVERY_TOPICS, previousTa
       topics: repoTopics,
       stars: Number.isInteger(repo.stargazers_count) ? repo.stargazers_count : 0,
       pushedAt: repo.pushed_at || provider.generatedAt,
+      addedAt,
+      ...(ownerProfile ? { owner: ownerProfile } : {}),
       manifestSha256,
       manifest,
       latestRelease,

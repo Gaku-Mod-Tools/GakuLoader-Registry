@@ -13,6 +13,9 @@
       "id": "gakuloader.core",
       "kind": "loader",
       "systemPlugin": false,
+      "distributionChannel": "community",
+      "reviewStatus": "reviewed",
+      "addedAt": "2026-12-01T14:00:00Z",
       "name": "GakuLoader",
       "localizedNames": {
         "zh-Hans": "GakuLoader 插件加载器",
@@ -71,6 +74,9 @@
       "id": "gaku.market",
       "kind": "system-plugin",
       "systemPlugin": true,
+      "distributionChannel": "community",
+      "reviewStatus": "reviewed",
+      "addedAt": "2026-12-01T14:00:00Z",
       "name": "GakuMarket",
       "localizedNames": {
         "zh-Hans": "GakuMarket 插件市场",

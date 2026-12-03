@@ -32,6 +32,8 @@
         "camera",
         "stage"
       ],
+      "icon": "assets/branding/gakumotion-icon-light.svg",
+      "iconDark": "assets/branding/gakumotion-icon-dark.svg",
       "repository": "https://github.com/crested-ezios/GakuMotion",
       "defaultBranch": "main",
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuMotion/main/gakuloader-plugin.json",
@@ -63,6 +65,9 @@
         "preservePaths": []
       },
       "verifiedAt": "2026-12-01T14:00:00Z",
+      "addedAt": "2026-12-01T14:00:00Z",
+      "distributionChannel": "author",
+      "reviewStatus": "reviewed",
       "latest": null
     },
     {
@@ -112,6 +117,9 @@
         "preservePaths": []
       },
       "verifiedAt": "2026-12-01T14:00:00Z",
+      "addedAt": "2026-12-01T14:00:00Z",
+      "distributionChannel": "author",
+      "reviewStatus": "reviewed",
       "latest": null
     },
     {
@@ -168,6 +176,9 @@
         "preservePaths": []
       },
       "verifiedAt": "2026-12-01T14:00:00Z",
+      "addedAt": "2026-12-01T14:00:00Z",
+      "distributionChannel": "author",
+      "reviewStatus": "reviewed",
       "latest": null
     },
     {
@@ -234,6 +245,9 @@
         "preservePaths": []
       },
       "verifiedAt": "2026-12-01T14:00:00Z",
+      "addedAt": "2026-12-01T14:00:00Z",
+      "distributionChannel": "author",
+      "reviewStatus": "reviewed",
       "latest": null
     },
     {
@@ -289,6 +303,9 @@
         "preservePaths": []
       },
       "verifiedAt": "2026-12-01T14:00:00Z",
+      "addedAt": "2026-12-01T14:00:00Z",
+      "distributionChannel": "author",
+      "reviewStatus": "reviewed",
       "latest": null
     },
     {
@@ -318,6 +335,8 @@
         "automation",
         "ui-probe"
       ],
+      "icon": "assets/GakuAutoTools-icon-light.svg",
+      "iconDark": "assets/GakuAutoTools-icon-dark.svg",
       "repository": "https://github.com/crested-ezios/GakuAutoTools",
       "defaultBranch": "main",
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuAutoTools/main/gakuloader-plugin.json",
@@ -339,6 +358,9 @@
         "preservePaths": []
       },
       "verifiedAt": "2026-12-01T14:00:00Z",
+      "addedAt": "2026-12-01T14:00:00Z",
+      "distributionChannel": "author",
+      "reviewStatus": "reviewed",
       "latest": null
     },
     {
@@ -357,6 +379,13 @@
       "maintainers": [
         "crested-ezios"
       ],
+      "upstream": {
+        "repository": "https://github.com/chihya72/gkms-localify-dmm-RE",
+        "relationship": "rehost",
+        "authors": [
+          "chihya72"
+        ]
+      },
       "license": "MIT",
       "categories": [
         "localization",
@@ -388,6 +417,9 @@
         "preservePaths": []
       },
       "verifiedAt": "2026-12-01T14:00:00Z",
+      "addedAt": "2026-12-01T14:00:00Z",
+      "distributionChannel": "author",
+      "reviewStatus": "reviewed",
       "latest": null
     }
   ]

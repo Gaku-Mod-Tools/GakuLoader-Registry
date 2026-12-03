@@ -11,6 +11,9 @@ const WINDOWS_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 const VALID_KINDS = new Set(['plugin', 'system-plugin', 'loader']);
 const VALID_DEP_KINDS = new Set(['required', 'optional', 'conflict']);
 const VALID_WITHDRAWN_SEVERITIES = new Set(['critical', 'high', 'deprecated', 'migrated']);
+const VALID_DISTRIBUTION_CHANNELS = new Set(['community', 'author']);
+const VALID_REVIEW_STATUSES = new Set(['reviewed', 'unreviewed']);
+const RELATIONSHIP_RE = /^[a-z0-9][a-z0-9-]{0,31}$/i;
 
 export function isPlainObject(val) {
   return val !== null && typeof val === 'object' && !Array.isArray(val);
@@ -213,6 +216,46 @@ function checkReleaseSpec(release, errors, ctx) {
   }
 }
 
+function checkUpstream(upstream, errors, ctx) {
+  if (upstream === undefined) return;
+  if (!isPlainObject(upstream)) {
+    errors.push(`${ctx}: upstream must be an object`);
+    return;
+  }
+  if (!isValidHttpsUrl(upstream.repository)) {
+    errors.push(`${ctx}: upstream.repository must be a valid https:// URL`);
+  }
+  if (!isNonEmptyString(upstream.relationship) || !RELATIONSHIP_RE.test(upstream.relationship)) {
+    errors.push(`${ctx}: upstream.relationship "${upstream.relationship}" is invalid`);
+  }
+  if (upstream.authors !== undefined) {
+    checkStringArray(upstream.authors, 'upstream.authors', errors, ctx);
+  }
+  if (upstream.baseVersion !== undefined && !isValidSemVer(upstream.baseVersion)) {
+    errors.push(`${ctx}: upstream.baseVersion "${upstream.baseVersion}" is not valid SemVer 2.0.0`);
+  }
+}
+
+function checkOwnerProfile(owner, errors, ctx) {
+  if (owner === undefined) return;
+  if (!isPlainObject(owner)) {
+    errors.push(`${ctx}: owner must be an object`);
+    return;
+  }
+  if (!isNonEmptyString(owner.login)) {
+    errors.push(`${ctx}: owner.login must be a non-empty string`);
+  }
+  if (owner.displayName !== undefined && typeof owner.displayName !== 'string') {
+    errors.push(`${ctx}: owner.displayName must be a string`);
+  }
+  if (owner.avatarUrl !== undefined && !isValidHttpsUrl(owner.avatarUrl)) {
+    errors.push(`${ctx}: owner.avatarUrl must be a valid https:// URL`);
+  }
+  if (owner.profileUrl !== undefined && !isValidHttpsUrl(owner.profileUrl)) {
+    errors.push(`${ctx}: owner.profileUrl must be a valid https:// URL`);
+  }
+}
+
 function checkInstallSpec(install, kind, errors, ctx) {
   if (!isPlainObject(install)) {
     errors.push(`${ctx}: install must be an object`);
@@ -315,6 +358,11 @@ export function validatePluginManifest(manifest, sourceLabel = 'gakuloader-plugi
       errors.push(`${sourceLabel}: icon "${manifest.icon}" must be a safe relative path or https:// URL`);
     }
   }
+  if (manifest.iconDark !== undefined) {
+    if (!isSafeRelativePath(manifest.iconDark) && !isValidHttpsUrl(manifest.iconDark)) {
+      errors.push(`${sourceLabel}: iconDark "${manifest.iconDark}" must be a safe relative path or https:// URL`);
+    }
+  }
 
   if (!isPlainObject(manifest.links)) {
     errors.push(`${sourceLabel}: links must be an object`);
@@ -334,6 +382,16 @@ export function validatePluginManifest(manifest, sourceLabel = 'gakuloader-plugi
   checkConflicts(manifest.conflicts, manifest.id, errors, sourceLabel);
   checkReleaseSpec(manifest.release, errors, sourceLabel);
   checkInstallSpec(manifest.install, manifest.kind, errors, sourceLabel);
+  checkUpstream(manifest.upstream, errors, sourceLabel);
+  if (manifest.defaultBranch !== undefined && !isNonEmptyString(manifest.defaultBranch)) {
+    errors.push(`${sourceLabel}: defaultBranch must be a non-empty string`);
+  }
+  if (manifest.updatedAt !== undefined && !isValidIsoTimestamp(manifest.updatedAt)) {
+    errors.push(`${sourceLabel}: updatedAt "${manifest.updatedAt}" must be ISO-8601`);
+  }
+  if (manifest.distributionChannel !== undefined && !VALID_DISTRIBUTION_CHANNELS.has(manifest.distributionChannel)) {
+    errors.push(`${sourceLabel}: distributionChannel "${manifest.distributionChannel}" must be community|author`);
+  }
 
   return errors;
 }
@@ -451,11 +509,38 @@ export function validateRegistryFeed(data, expectedFeed, sourceLabel = `${expect
     if (!isNonEmptyString(pkg.license)) errors.push(`${ctx}: license is required`);
     checkStringArray(pkg.categories, 'categories', errors, ctx);
     checkStringArray(pkg.tags, 'tags', errors, ctx);
+    if (pkg.icon !== undefined) {
+      if (!isSafeRelativePath(pkg.icon) && !isValidHttpsUrl(pkg.icon)) {
+        errors.push(`${ctx}: icon "${pkg.icon}" must be a safe relative path or https:// URL`);
+      }
+    }
+    if (pkg.iconDark !== undefined) {
+      if (!isSafeRelativePath(pkg.iconDark) && !isValidHttpsUrl(pkg.iconDark)) {
+        errors.push(`${ctx}: iconDark "${pkg.iconDark}" must be a safe relative path or https:// URL`);
+      }
+    }
     if (!isValidHttpsUrl(pkg.repository)) errors.push(`${ctx}: repository must be an https:// URL`);
     if (!isValidHttpsUrl(pkg.manifestUrl)) errors.push(`${ctx}: manifestUrl must be an https:// URL`);
     if (expectedFeed === 'curated' && pkg.verifiedAt !== undefined && !isValidIsoTimestamp(pkg.verifiedAt)) {
       errors.push(`${ctx}: verifiedAt must be a valid ISO-8601 timestamp`);
     }
+    if (pkg.addedAt !== undefined && !isValidIsoTimestamp(pkg.addedAt)) {
+      errors.push(`${ctx}: addedAt must be a valid ISO-8601 timestamp`);
+    }
+    if (pkg.updatedAt !== undefined && !isValidIsoTimestamp(pkg.updatedAt)) {
+      errors.push(`${ctx}: updatedAt must be a valid ISO-8601 timestamp`);
+    }
+    if (pkg.defaultBranch !== undefined && !isNonEmptyString(pkg.defaultBranch)) {
+      errors.push(`${ctx}: defaultBranch must be a non-empty string`);
+    }
+    if (pkg.distributionChannel !== undefined && !VALID_DISTRIBUTION_CHANNELS.has(pkg.distributionChannel)) {
+      errors.push(`${ctx}: distributionChannel "${pkg.distributionChannel}" must be community|author`);
+    }
+    if (pkg.reviewStatus !== undefined && !VALID_REVIEW_STATUSES.has(pkg.reviewStatus)) {
+      errors.push(`${ctx}: reviewStatus "${pkg.reviewStatus}" must be reviewed|unreviewed`);
+    }
+    checkUpstream(pkg.upstream, errors, ctx);
+    checkOwnerProfile(pkg.owner, errors, ctx);
     checkCompatibility(pkg.compatibility, errors, ctx);
     checkDependencies(pkg.dependencies, pkg.id, errors, ctx);
     checkConflicts(pkg.conflicts, pkg.id, errors, ctx);
@@ -591,6 +676,10 @@ export function validateTaggedSnapshot(data, sourceLabel = 'tagged.json') {
     if (!isValidIsoTimestamp(repo.pushedAt)) {
       errors.push(`${ctx}: pushedAt must be a valid ISO-8601 timestamp`);
     }
+    if (repo.addedAt !== undefined && !isValidIsoTimestamp(repo.addedAt)) {
+      errors.push(`${ctx}: addedAt must be a valid ISO-8601 timestamp`);
+    }
+    checkOwnerProfile(repo.owner, errors, ctx);
     if (repo.manifestSha256 !== undefined && (typeof repo.manifestSha256 !== 'string' || !SHA256_RE.test(repo.manifestSha256))) {
       errors.push(`${ctx}: manifestSha256 must be a 64-char hex string`);
     }

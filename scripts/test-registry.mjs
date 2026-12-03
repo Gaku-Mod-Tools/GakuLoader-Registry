@@ -76,6 +76,20 @@ test('standalone plugin, system-plugin, and loader manifests validate cleanly', 
 
   assert.deepEqual(validatePluginManifest(makeValidPluginManifest({ maintainers: [] })), []);
   assert.deepEqual(validatePluginManifest(makeValidPluginManifest({ maintainers: ['crested-ezios'] })), []);
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest({
+    version: '0.2.0+gaku1',
+    icon: 'assets/icon-light.svg',
+    iconDark: 'assets/icon-dark.svg',
+    distributionChannel: 'author',
+    defaultBranch: 'main',
+    updatedAt: '2026-12-01T14:00:00Z',
+    upstream: {
+      repository: 'https://github.com/example/upstream-plugin',
+      relationship: 'fork',
+      authors: ['upstream-author'],
+      baseVersion: '0.2.0',
+    },
+  })), []);
 
   const sysPlugin = makeValidPluginManifest({
     id: 'gaku.market',
@@ -123,12 +137,16 @@ test('manifest validation rejects invalid schemas, IDs, URLs, traversal, and Sem
     ['auxiliaryDlls duplicates entryDll', { install: { layout: 'plugins-root', entryDll: 'A.dll', auxiliaryDlls: ['a.dll'] } }],
     ['preservePaths traversal', { install: { layout: 'plugins-root', entryDll: 'A.dll', preservePaths: ['../../secret'] } }],
     ['icon traversal', { icon: '../outside.png' }],
+    ['iconDark traversal', { iconDark: '../outside-dark.png' }],
     ['bad minLoaderVersion', { compatibility: { abiVersion: 1, minLoaderVersion: 'not-semver' } }],
     ['self dependency', { dependencies: [{ id: 'sample.plugin', versionRange: '>=1.0.0', kind: 'required' }] }],
     ['bad dependency kind', { dependencies: [{ id: 'other.plugin', versionRange: '>=1.0.0', kind: 'peer' }] }],
     ['loader allowlist traversal', { kind: 'loader', install: { layout: 'game-root-allowlist', allowlist: ['../version.dll'] } }],
     ['non-array maintainers', { maintainers: 'crested-ezios' }],
     ['empty string in maintainers', { maintainers: [''] }],
+    ['invalid distributionChannel', { distributionChannel: 'official' }],
+    ['upstream non-https repo', { upstream: { repository: 'http://github.com/a/b', relationship: 'fork' } }],
+    ['upstream invalid relationship', { upstream: { repository: 'https://github.com/a/b', relationship: 'bad relation!' } }],
   ];
 
   for (const [label, overrides] of badCases) {
@@ -405,6 +423,8 @@ test('offline crawler produces valid tagged.json and changes.json with diffing a
     assert.equal(sampleRepo.latestRelease.sha256, 'd'.repeat(64));
     assert.equal(sampleRepo.latestPrerelease.version, '1.1.0-rc.1');
     assert.equal(sampleRepo.latestPrerelease.sha256, 'c'.repeat(64));
+    assert.equal(sampleRepo.addedAt, '2026-12-01T14:00:00Z');
+    assert.equal(sampleRepo.owner.login, 'example');
     assert.equal(unreleasedRepo.latestRelease, null);
 
     assert.deepEqual(changes.added, [{ id: 'unreleased.plugin', fullName: 'example/unreleased-plugin' }]);
