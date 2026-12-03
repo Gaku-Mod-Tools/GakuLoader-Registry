@@ -13,6 +13,7 @@ const VALID_DEP_KINDS = new Set(['required', 'optional', 'conflict']);
 const VALID_WITHDRAWN_SEVERITIES = new Set(['critical', 'high', 'deprecated', 'migrated']);
 const VALID_DISTRIBUTION_CHANNELS = new Set(['community', 'author']);
 const VALID_REVIEW_STATUSES = new Set(['reviewed', 'unreviewed']);
+const VALID_COMPAT_STATUSES = new Set(['compatible', 'conflict']);
 const RELATIONSHIP_RE = /^[a-z0-9][a-z0-9-]{0,31}$/i;
 
 export function isPlainObject(val) {
@@ -108,6 +109,19 @@ function checkLocalizedMap(obj, fieldName, errors, ctx) {
   for (const [lang, text] of Object.entries(obj)) {
     if (!isNonEmptyString(lang) || !isNonEmptyString(text)) {
       errors.push(`${ctx}: ${fieldName}[${JSON.stringify(lang)}] must have non-empty key and string value`);
+    }
+  }
+}
+
+function checkLocalizedPathMap(obj, fieldName, errors, ctx) {
+  if (obj === undefined) return;
+  if (!isPlainObject(obj)) {
+    errors.push(`${ctx}: ${fieldName} must be an object`);
+    return;
+  }
+  for (const [lang, relPath] of Object.entries(obj)) {
+    if (!isNonEmptyString(lang) || !isSafeRelativePath(relPath)) {
+      errors.push(`${ctx}: ${fieldName}[${JSON.stringify(lang)}] must map non-empty key to a safe relative path`);
     }
   }
 }
@@ -345,6 +359,7 @@ export function validatePluginManifest(manifest, sourceLabel = 'gakuloader-plugi
   }
   checkLocalizedMap(manifest.localizedNames, 'localizedNames', errors, sourceLabel);
   checkLocalizedMap(manifest.localizedSummaries, 'localizedSummaries', errors, sourceLabel);
+  checkLocalizedPathMap(manifest.localizedReadmes, 'localizedReadmes', errors, sourceLabel);
   checkStringArray(manifest.authors, 'authors', errors, sourceLabel, { requiredNonEmpty: true });
   checkStringArray(manifest.maintainers, 'maintainers', errors, sourceLabel);
   if (!isNonEmptyString(manifest.license)) {
@@ -504,6 +519,7 @@ export function validateRegistryFeed(data, expectedFeed, sourceLabel = `${expect
     if (!isNonEmptyString(pkg.summary)) errors.push(`${ctx}: summary is required`);
     checkLocalizedMap(pkg.localizedNames, 'localizedNames', errors, ctx);
     checkLocalizedMap(pkg.localizedSummaries, 'localizedSummaries', errors, ctx);
+    checkLocalizedPathMap(pkg.localizedReadmes, 'localizedReadmes', errors, ctx);
     checkStringArray(pkg.authors, 'authors', errors, ctx, { requiredNonEmpty: true });
     checkStringArray(pkg.maintainers, 'maintainers', errors, ctx);
     if (!isNonEmptyString(pkg.license)) errors.push(`${ctx}: license is required`);
@@ -607,6 +623,54 @@ export function validateWithdrawnFeed(data, sourceLabel = 'withdrawn.json') {
         errors.push(`${ctx}: replacementId cannot equal id "${entry.id}"`);
       }
     }
+  }
+  return errors;
+}
+
+export function validateCompatibilityFeed(data, sourceLabel = 'compatibility.json') {
+  const errors = [];
+  if (!isPlainObject(data)) {
+    return [`${sourceLabel}: root must be a JSON object`];
+  }
+  if (data.schema !== 'gakuloader-compatibility/1') {
+    errors.push(`${sourceLabel}: schema must be "gakuloader-compatibility/1"`);
+  }
+  if (!isValidIsoTimestamp(data.updatedAt)) {
+    errors.push(`${sourceLabel}: updatedAt must be a valid ISO-8601 timestamp`);
+  }
+  if (!Array.isArray(data.entries)) {
+    errors.push(`${sourceLabel}: entries must be an array`);
+    return errors;
+  }
+  const seenIds = new Set();
+  for (let i = 0; i < data.entries.length; i++) {
+    const entry = data.entries[i];
+    const ctx = `${sourceLabel}.entries[${i}]`;
+    if (!isPlainObject(entry)) {
+      errors.push(`${ctx}: must be an object`);
+      continue;
+    }
+    if (!isValidPluginId(entry.id)) {
+      errors.push(`${ctx}: id "${entry.id}" is invalid`);
+    } else if (seenIds.has(entry.id)) {
+      errors.push(`${ctx}: duplicate id "${entry.id}"`);
+    } else {
+      seenIds.add(entry.id);
+    }
+    if (entry.status !== undefined && !VALID_COMPAT_STATUSES.has(entry.status)) {
+      errors.push(`${ctx}: status "${entry.status}" must be compatible|conflict`);
+    }
+    if (entry.minLoaderVersion !== undefined && !isValidSemVerRange(entry.minLoaderVersion)) {
+      errors.push(`${ctx}: minLoaderVersion "${entry.minLoaderVersion}" is not a valid SemVer or range`);
+    }
+    if (entry.abiVersion !== undefined && (!Number.isInteger(entry.abiVersion) || entry.abiVersion < 1)) {
+      errors.push(`${ctx}: abiVersion must be an integer >= 1`);
+    }
+    checkConflicts(entry.conflicts, entry.id, errors, ctx);
+    if (entry.note !== undefined && !isNonEmptyString(entry.note)) {
+      errors.push(`${ctx}: note must be a non-empty string`);
+    }
+    checkLocalizedMap(entry.localizedNotes, 'localizedNotes', errors, ctx);
   }
   return errors;
 }
@@ -818,6 +882,14 @@ function main() {
     }
     if (official !== null && curated !== null && withdrawn !== null) {
       errors.push(...validateRegistryCrossChecks(official, curated, withdrawn));
+    }
+    const compatPath = path.join(baseDir, 'compatibility.json');
+    if (fs.existsSync(compatPath)) {
+      const compat = readJsonFile(compatPath, errors);
+      if (compat !== null) {
+        errors.push(...validateCompatibilityFeed(compat, compatPath));
+        checked.push(compatPath);
+      }
     }
   }
 

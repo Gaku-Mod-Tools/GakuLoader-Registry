@@ -36,6 +36,10 @@
       "iconDark": "assets/branding/gakumotion-icon-dark.svg",
       "repository": "https://github.com/crested-ezios/GakuMotion",
       "defaultBranch": "main",
+      "localizedReadmes": {
+        "zh-CN": "README.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuMotion/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
@@ -98,6 +102,10 @@
       ],
       "repository": "https://github.com/crested-ezios/GakuAudio",
       "defaultBranch": "main",
+      "localizedReadmes": {
+        "zh-CN": "README.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuAudio/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
@@ -151,6 +159,10 @@
       ],
       "repository": "https://github.com/crested-ezios/ScreenshotManager",
       "defaultBranch": "main",
+      "localizedReadmes": {
+        "en": "README.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/ScreenshotManager/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
@@ -210,6 +222,10 @@
       ],
       "repository": "https://github.com/crested-ezios/VideoExporter",
       "defaultBranch": "main",
+      "localizedReadmes": {
+        "zh-CN": "README.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/VideoExporter/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
@@ -339,6 +355,11 @@
       "iconDark": "assets/GakuAutoTools-icon-dark.svg",
       "repository": "https://github.com/crested-ezios/GakuAutoTools",
       "defaultBranch": "main",
+      "localizedReadmes": {
+        "en": "README.md",
+        "zh-CN": "README.zh-CN.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuAutoTools/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
@@ -398,6 +419,10 @@
       ],
       "repository": "https://github.com/crested-ezios/GakuLocalifyReHost",
       "defaultBranch": "main",
+      "localizedReadmes": {
+        "en": "README.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuLocalifyReHost/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",

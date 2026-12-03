@@ -13,6 +13,7 @@ import {
 } from './crawl-github-tags.mjs';
 import {
   validateChangesSnapshot,
+  validateCompatibilityFeed,
   validatePluginManifest,
   validateRegistryCrossChecks,
   validateRegistryFeed,
@@ -59,10 +60,12 @@ test('live repository official.json, curated.json, and withdrawn.json pass valid
   const official = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'official.json'), 'utf8'));
   const curated = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'curated.json'), 'utf8'));
   const withdrawn = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'withdrawn.json'), 'utf8'));
+  const compatibility = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'compatibility.json'), 'utf8'));
 
   assert.deepEqual(validateRegistryFeed(official, 'official', 'official.json'), []);
   assert.deepEqual(validateRegistryFeed(curated, 'curated', 'curated.json'), []);
   assert.deepEqual(validateWithdrawnFeed(withdrawn, 'withdrawn.json'), []);
+  assert.deepEqual(validateCompatibilityFeed(compatibility, 'compatibility.json'), []);
   assert.deepEqual(validateRegistryCrossChecks(official, curated, withdrawn), []);
 
   const cliRes = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts/validate-registry.mjs'), '--dir', REPO_ROOT], {
@@ -80,6 +83,12 @@ test('standalone plugin, system-plugin, and loader manifests validate cleanly', 
     version: '0.2.0+gaku1',
     icon: 'assets/icon-light.svg',
     iconDark: 'assets/icon-dark.svg',
+    localizedReadmes: {
+      'zh-CN': 'README.md',
+      en: 'README.en.md',
+      ja: 'docs/README.ja.md',
+      default: 'README.md',
+    },
     distributionChannel: 'author',
     defaultBranch: 'main',
     updatedAt: '2026-12-01T14:00:00Z',
@@ -138,6 +147,8 @@ test('manifest validation rejects invalid schemas, IDs, URLs, traversal, and Sem
     ['preservePaths traversal', { install: { layout: 'plugins-root', entryDll: 'A.dll', preservePaths: ['../../secret'] } }],
     ['icon traversal', { icon: '../outside.png' }],
     ['iconDark traversal', { iconDark: '../outside-dark.png' }],
+    ['localizedReadmes traversal', { localizedReadmes: { 'zh-CN': '../README.md' } }],
+    ['localizedReadmes url', { localizedReadmes: { en: 'https://example.com/README.md' } }],
     ['bad minLoaderVersion', { compatibility: { abiVersion: 1, minLoaderVersion: 'not-semver' } }],
     ['self dependency', { dependencies: [{ id: 'sample.plugin', versionRange: '>=1.0.0', kind: 'required' }] }],
     ['bad dependency kind', { dependencies: [{ id: 'other.plugin', versionRange: '>=1.0.0', kind: 'peer' }] }],

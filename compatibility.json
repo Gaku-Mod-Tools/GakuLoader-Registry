@@ -1,0 +1,131 @@
+{
+  "schema": "gakuloader-compatibility/1",
+  "updatedAt": "2026-12-03T10:00:00Z",
+  "entries": [
+    {
+      "id": "gakuloader.core",
+      "status": "compatible",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Core loader host verified compatible with ABI v1 plugins.",
+      "localizedNotes": {
+        "zh-CN": "核心加载器宿主，已核验兼容当前 ABI v1 插件。",
+        "zh-TW": "核心載入器宿主，已核驗相容目前 ABI v1 外掛。",
+        "en": "Core loader host verified compatible with ABI v1 plugins.",
+        "ja": "ABI v1 プラグインとの互換性を確認済みのコアローダーです。"
+      }
+    },
+    {
+      "id": "gaku.market",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.2.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.2.0.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.2.0，无已知插件冲突。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.2.0，無已知外掛衝突。",
+        "en": "Verified compatible with GakuLoader >=1.2.0 with no known conflicts.",
+        "ja": "GakuLoader >=1.2.0 で互換性を確認済み、既知の競合はありません。"
+      }
+    },
+    {
+      "id": "gakumotion",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.1.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.1.0 and cooperative camera/audio plugins.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.1.0 及音频/截图协同插件。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.1.0 及音訊/截圖協同外掛。",
+        "en": "Verified compatible with GakuLoader >=1.1.0 and companion audio/capture plugins.",
+        "ja": "GakuLoader >=1.1.0 および関連プラグインとの互換性を確認済みです。"
+      }
+    },
+    {
+      "id": "gakuaudio",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.1.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.1.0.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.1.0，无已知插件冲突。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.1.0，無已知外掛衝突。",
+        "en": "Verified compatible with GakuLoader >=1.1.0 with no known conflicts.",
+        "ja": "GakuLoader >=1.1.0 で互換性を確認済み、既知の競合はありません。"
+      }
+    },
+    {
+      "id": "screenshotmanager",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.1.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.1.0.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.1.0，无已知插件冲突。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.1.0，無已知外掛衝突。",
+        "en": "Verified compatible with GakuLoader >=1.1.0 with no known conflicts.",
+        "ja": "GakuLoader >=1.1.0 で互換性を確認済み、既知の競合はありません。"
+      }
+    },
+    {
+      "id": "videoexporter",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.1.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.1.0.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.1.0，无已知插件冲突。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.1.0，無已知外掛衝突。",
+        "en": "Verified compatible with GakuLoader >=1.1.0 with no known conflicts.",
+        "ja": "GakuLoader >=1.1.0 で互換性を確認済み、既知の競合はありません。"
+      }
+    },
+    {
+      "id": "gaku.burst-bridge",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.1.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.1.0 and GakuMotion.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.1.0 及 GakuMotion。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.1.0 及 GakuMotion。",
+        "en": "Verified compatible with GakuLoader >=1.1.0 and GakuMotion.",
+        "ja": "GakuLoader >=1.1.0 および GakuMotion との互換性を確認済みです。"
+      }
+    },
+    {
+      "id": "gaku.autotools",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.1.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.1.0.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.1.0，无已知插件冲突。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.1.0，無已知外掛衝突。",
+        "en": "Verified compatible with GakuLoader >=1.1.0 with no known conflicts.",
+        "ja": "GakuLoader >=1.1.0 で互換性を確認済み、既知の競合はありません。"
+      }
+    },
+    {
+      "id": "gkms.re.host",
+      "status": "compatible",
+      "minLoaderVersion": ">=1.1.0",
+      "abiVersion": 1,
+      "conflicts": [],
+      "note": "Verified compatible with GakuLoader >=1.1.0 cooperative DXGI SwapChain.",
+      "localizedNotes": {
+        "zh-CN": "已核验兼容 GakuLoader >=1.1.0 协同 DXGI SwapChain。",
+        "zh-TW": "已核驗相容 GakuLoader >=1.1.0 協同 DXGI SwapChain。",
+        "en": "Verified compatible with GakuLoader >=1.1.0 cooperative DXGI SwapChain.",
+        "ja": "GakuLoader >=1.1.0 の協調 DXGI SwapChain との互換性を確認済みです。"
+      }
+    }
+  ]
+}

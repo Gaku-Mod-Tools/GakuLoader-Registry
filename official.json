@@ -42,6 +42,12 @@
         "updater"
       ],
       "repository": "https://github.com/Gaku-Mod-Tools/GakuLoader",
+      "localizedReadmes": {
+        "zh-CN": "README.md",
+        "en": "README.en.md",
+        "ja": "README.ja.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/Gaku-Mod-Tools/GakuLoader/main/gakuloader-plugin.json",
       "compatibility": {
         "abiVersion": 1
@@ -104,6 +110,10 @@
         "system-plugin"
       ],
       "repository": "https://github.com/Gaku-Mod-Tools/GakuMarket",
+      "localizedReadmes": {
+        "en": "README.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/Gaku-Mod-Tools/GakuMarket/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.2.0",
