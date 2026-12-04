@@ -75,7 +75,22 @@ test('live repository official.json, curated.json, and withdrawn.json pass valid
 });
 
 test('standalone plugin, system-plugin, and loader manifests validate cleanly', () => {
-  assert.deepEqual(validatePluginManifest(makeValidPluginManifest()), []);
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest({
+    release: {
+      provider: 'gitee-releases',
+      assetPattern: 'SamplePlugin-*-win-x64.zip',
+      checksumAsset: 'SHA256SUMS.txt',
+    },
+    links: {
+      repository: 'https://gitee.com/example/sample-plugin',
+    },
+  })), []);
+  assert.ok(validatePluginManifest(makeValidPluginManifest({
+    release: {
+      provider: 'unknown-provider',
+      assetPattern: 'SamplePlugin-*-win-x64.zip',
+    },
+  })).some((e) => e.includes('release.provider')));
 
   assert.deepEqual(validatePluginManifest(makeValidPluginManifest({ maintainers: [] })), []);
   assert.deepEqual(validatePluginManifest(makeValidPluginManifest({ maintainers: ['crested-ezios'] })), []);

@@ -516,6 +516,70 @@
       "distributionChannel": "community",
       "reviewStatus": "reviewed",
       "latest": null
+    },
+    {
+      "id": "gakumas.localify",
+      "kind": "plugin",
+      "systemPlugin": false,
+      "name": "Gakumas Localify (hosted)",
+      "localizedNames": {
+        "zh-Hans": "Gakumas Localify 汉化与增强插件（托管版）",
+        "ja": "Gakumas Localify（GakuLoader ホスト版）"
+      },
+      "summary": "Localization, UI font/texture replacement, and free camera plugin for Gakuen IDOLM@STER (hosted by GakuLoader).",
+      "localizedSummaries": {
+        "en": "Localization, UI font/texture replacement, and free camera plugin for Gakuen IDOLM@STER (hosted by GakuLoader).",
+        "zh-Hans": "由 GakuLoader 托管的《学园偶像大师》本地化翻译、UI 字体/纹理替换与自由视角增强插件。",
+        "ja": "GakuLoader ホスト対応の学園アイドルマスター日本語/中国語ローカライズ・フォント/テクスチャ置換・フリーカメラプラグイン。"
+      },
+      "authors": [
+        "chinosk"
+      ],
+      "maintainers": [
+        "crested-ezios"
+      ],
+      "license": "GPL-3.0-only",
+      "categories": [
+        "localization",
+        "graphics"
+      ],
+      "tags": [
+        "localify",
+        "translation",
+        "camera",
+        "hosted"
+      ],
+      "links": {
+        "repository": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm",
+        "issues": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm/issues",
+        "homepage": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm"
+      },
+      "repository": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm",
+      "defaultBranch": "main",
+      "manifestUrl": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm/raw/main/gakuloader-plugin.json",
+      "compatibility": {
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      },
+      "dependencies": [],
+      "conflicts": [],
+      "release": {
+        "provider": "gitee-releases",
+        "assetPattern": "GakuLocalify-*-win-x64.zip",
+        "prereleaseAssetPattern": "GakuLocalify-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
+      },
+      "install": {
+        "layout": "plugins-root",
+        "entryDll": "GakuLocalify.dll",
+        "auxiliaryDlls": [],
+        "preservePaths": []
+      },
+      "verifiedAt": "2026-12-04T10:50:00Z",
+      "addedAt": "2026-12-04T10:50:00Z",
+      "distributionChannel": "community",
+      "reviewStatus": "reviewed",
+      "latest": null
     }
   ]
 }

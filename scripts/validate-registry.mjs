@@ -10,6 +10,7 @@ const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}
 const WINDOWS_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 const VALID_KINDS = new Set(['plugin', 'system-plugin', 'loader', 'component']);
 const VALID_DEP_KINDS = new Set(['required', 'optional', 'conflict']);
+const VALID_RELEASE_PROVIDERS = new Set(['github-releases', 'gitee-releases']);
 const VALID_WITHDRAWN_SEVERITIES = new Set(['critical', 'high', 'deprecated', 'migrated']);
 const VALID_DISTRIBUTION_CHANNELS = new Set(['community', 'author']);
 const VALID_REVIEW_STATUSES = new Set(['reviewed', 'unreviewed']);
@@ -213,8 +214,8 @@ function checkReleaseSpec(release, errors, ctx) {
     errors.push(`${ctx}: release must be an object`);
     return;
   }
-  if (release.provider !== 'github-releases') {
-    errors.push(`${ctx}: release.provider must be "github-releases"`);
+  if (!VALID_RELEASE_PROVIDERS.has(release.provider)) {
+    errors.push(`${ctx}: release.provider must be "github-releases" or "gitee-releases"`);
   }
   if (!isSafeAssetFilenameOrPattern(release.assetPattern)) {
     errors.push(`${ctx}: release.assetPattern "${release.assetPattern}" is invalid`);
