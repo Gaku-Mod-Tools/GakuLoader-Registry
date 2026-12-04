@@ -1,7 +1,7 @@
 {
   "schema": "gakuloader-registry/1",
   "feed": "curated",
-  "updatedAt": "2026-12-01T14:00:00Z",
+  "updatedAt": "2026-12-04T09:40:00Z",
   "packages": [
     {
       "id": "gakumotion",
@@ -57,8 +57,7 @@
         "provider": "github-releases",
         "assetPattern": "GakuMotion-*-win-x64.zip",
         "prereleaseAssetPattern": "GakuMotion-*-win-x64.zip",
-        "checksumAsset": "SHA256SUMS.txt",
-        "signatureAsset": "SHA256SUMS.sig"
+        "checksumAsset": "SHA256SUMS.txt"
       },
       "install": {
         "layout": "plugins-root",
@@ -116,7 +115,8 @@
       "release": {
         "provider": "github-releases",
         "assetPattern": "GakuAudio-*-win-x64.zip",
-        "prereleaseAssetPattern": "GakuAudio-*-win-x64.zip"
+        "prereleaseAssetPattern": "GakuAudio-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
       },
       "install": {
         "layout": "plugins-root",
@@ -179,7 +179,8 @@
       "release": {
         "provider": "github-releases",
         "assetPattern": "ScreenshotManager-*-win-x64.zip",
-        "prereleaseAssetPattern": "ScreenshotManager-*-win-x64.zip"
+        "prereleaseAssetPattern": "ScreenshotManager-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
       },
       "install": {
         "layout": "plugins-root",
@@ -252,7 +253,8 @@
       "release": {
         "provider": "github-releases",
         "assetPattern": "VideoExporter-*-win-x64.zip",
-        "prereleaseAssetPattern": "VideoExporter-*-win-x64.zip"
+        "prereleaseAssetPattern": "VideoExporter-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
       },
       "install": {
         "layout": "plugins-root",
@@ -268,7 +270,7 @@
     },
     {
       "id": "gaku.burst-bridge",
-      "kind": "plugin",
+      "kind": "component",
       "systemPlugin": false,
       "name": "GakuBurstBridge",
       "summary": "Optional Windows x64 native Burst Swing physics companion library loaded on demand by GakuMotion.",
@@ -310,7 +312,8 @@
       "release": {
         "provider": "github-releases",
         "assetPattern": "GakuBurstBridge-*-win-x64.zip",
-        "prereleaseAssetPattern": "GakuBurstBridge-*-win-x64.zip"
+        "prereleaseAssetPattern": "GakuBurstBridge-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
       },
       "install": {
         "layout": "plugins-root",
@@ -370,7 +373,8 @@
       "release": {
         "provider": "github-releases",
         "assetPattern": "GakuAutoTools-*-win-x64.zip",
-        "prereleaseAssetPattern": "GakuAutoTools-*-win-x64.zip"
+        "prereleaseAssetPattern": "GakuAutoTools-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
       },
       "install": {
         "layout": "plugins-root",
@@ -433,7 +437,8 @@
       "release": {
         "provider": "github-releases",
         "assetPattern": "GakuLocalifyReHost-*-win-x64.zip",
-        "prereleaseAssetPattern": "GakuLocalifyReHost-*-win-x64.zip"
+        "prereleaseAssetPattern": "GakuLocalifyReHost-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
       },
       "install": {
         "layout": "plugins-root",
@@ -444,6 +449,71 @@
       "verifiedAt": "2026-12-01T14:00:00Z",
       "addedAt": "2026-12-01T14:00:00Z",
       "distributionChannel": "author",
+      "reviewStatus": "reviewed",
+      "latest": null
+    },
+    {
+      "id": "gaku.vrify",
+      "kind": "plugin",
+      "systemPlugin": false,
+      "name": "GakuVRify",
+      "localizedNames": {
+        "zh-Hans": "GakuVRify (OpenXR VR)",
+        "ja": "GakuVRify (OpenXR VR)"
+      },
+      "summary": "Unofficial OpenXR VR mod for Gakuen IDOLM@STER (GakuLoader plugin integration).",
+      "localizedSummaries": {
+        "en": "Unofficial OpenXR VR mod for Gakuen IDOLM@STER (GakuLoader plugin integration).",
+        "zh-Hans": "面向《学园偶像大师》的非官方 OpenXR VR 模组（GakuLoader 插件集成版）。",
+        "ja": "学園アイドルマスター向けの非公式 OpenXR VR MOD（GakuLoader プラグイン統合版）。"
+      },
+      "authors": [
+        "KagaminTheMirror"
+      ],
+      "maintainers": [
+        "crested-ezios"
+      ],
+      "license": "GPL-3.0-only",
+      "categories": [
+        "vr",
+        "camera"
+      ],
+      "tags": [
+        "vr",
+        "openxr",
+        "stereo",
+        "camera"
+      ],
+      "links": {
+        "repository": "https://github.com/crested-ezios/gakumas-VRify",
+        "issues": "https://github.com/crested-ezios/gakumas-VRify/issues",
+        "homepage": "https://github.com/crested-ezios/gakumas-VRify"
+      },
+      "repository": "https://github.com/crested-ezios/gakumas-VRify",
+      "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/gakumas-VRify/main/gakuloader-plugin.json",
+      "compatibility": {
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      },
+      "dependencies": [],
+      "conflicts": [],
+      "release": {
+        "provider": "github-releases",
+        "assetPattern": "GakuVRify-*-win-x64.zip",
+        "prereleaseAssetPattern": "GakuVRify-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
+      },
+      "install": {
+        "layout": "plugins-root",
+        "entryDll": "GakuVRify.dll",
+        "auxiliaryDlls": [
+          "openxr_loader.dll"
+        ],
+        "preservePaths": []
+      },
+      "verifiedAt": "2026-12-04T09:40:00Z",
+      "addedAt": "2026-12-04T09:40:00Z",
+      "distributionChannel": "community",
       "reviewStatus": "reviewed",
       "latest": null
     }

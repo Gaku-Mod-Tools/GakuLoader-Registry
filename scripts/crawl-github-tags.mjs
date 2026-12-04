@@ -66,9 +66,7 @@ async function resolveReleaseRecord(release, manifest, fetchText) {
   if (!matchedAsset) return null;
 
   const checksumName = manifest.release?.checksumAsset ?? 'SHA256SUMS.txt';
-  const signatureName = manifest.release?.signatureAsset ?? 'SHA256SUMS.sig';
   const checksumAsset = assets.find((a) => a && a.name === checksumName) ?? null;
-  const signatureAsset = assets.find((a) => a && a.name === signatureName) ?? null;
 
   let sha256 = extractDigestSha256(matchedAsset);
   if (!sha256 && checksumAsset?.browser_download_url && fetchText) {
@@ -92,7 +90,6 @@ async function resolveReleaseRecord(release, manifest, fetchText) {
     sizeBytes: Number.isInteger(matchedAsset.size) ? matchedAsset.size : 0,
     ...(sha256 ? { sha256 } : {}),
     ...(checksumAsset?.browser_download_url ? { checksumAssetUrl: checksumAsset.browser_download_url } : {}),
-    ...(signatureAsset?.browser_download_url ? { signatureAssetUrl: signatureAsset.browser_download_url } : {}),
   };
 }
 

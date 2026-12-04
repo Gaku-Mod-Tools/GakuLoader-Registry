@@ -113,6 +113,19 @@ test('standalone plugin, system-plugin, and loader manifests validate cleanly', 
   });
   assert.deepEqual(validatePluginManifest(sysPlugin), []);
 
+  const component = makeValidPluginManifest({
+    id: 'sample.component',
+    kind: 'component',
+    systemPlugin: false,
+    install: {
+      layout: 'plugins-root',
+      entryDll: 'SampleComponent.dll',
+      auxiliaryDlls: [],
+      preservePaths: [],
+    },
+  });
+  assert.deepEqual(validatePluginManifest(component), []);
+
   const loader = makeValidPluginManifest({
     id: 'gakuloader.core',
     kind: 'loader',
@@ -166,7 +179,7 @@ test('manifest validation rejects invalid schemas, IDs, URLs, traversal, and Sem
   }
 });
 
-test('registry cross-checks and withdrawn validation catch conflicts and bad Ed25519 keys', () => {
+test('registry cross-checks and withdrawn validation catch conflicts and bad withdrawn entries', () => {
   const official = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'official.json'), 'utf8'));
   const curated = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'curated.json'), 'utf8'));
   const withdrawn = {
@@ -190,9 +203,9 @@ test('registry cross-checks and withdrawn validation catch conflicts and bad Ed2
   assert.ok(crossErrors.some((e) => e.includes('gakumotion')));
 
   const badOfficial = structuredClone(official);
-  badOfficial.signing.publicKeyBase64 = 'not-32-bytes';
+  badOfficial.packages[0].id = 'Invalid Id';
   const officialErrors = validateRegistryFeed(badOfficial, 'official', 'bad-official.json');
-  assert.ok(officialErrors.some((e) => e.includes('32-byte Ed25519')));
+  assert.ok(officialErrors.some((e) => e.includes('invalid')));
 
   const badWithdrawn = {
     schema: 'gakuloader-registry/1',

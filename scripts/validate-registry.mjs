@@ -8,7 +8,7 @@ const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\
 const SHA256_RE = /^[0-9a-f]{64}$/i;
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const WINDOWS_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
-const VALID_KINDS = new Set(['plugin', 'system-plugin', 'loader']);
+const VALID_KINDS = new Set(['plugin', 'system-plugin', 'loader', 'component']);
 const VALID_DEP_KINDS = new Set(['required', 'optional', 'conflict']);
 const VALID_WITHDRAWN_SEVERITIES = new Set(['critical', 'high', 'deprecated', 'migrated']);
 const VALID_DISTRIBUTION_CHANNELS = new Set(['community', 'author']);
@@ -225,9 +225,6 @@ function checkReleaseSpec(release, errors, ctx) {
   if (release.checksumAsset !== undefined && !isSafeAssetFilenameOrPattern(release.checksumAsset)) {
     errors.push(`${ctx}: release.checksumAsset "${release.checksumAsset}" is invalid`);
   }
-  if (release.signatureAsset !== undefined && !isSafeAssetFilenameOrPattern(release.signatureAsset)) {
-    errors.push(`${ctx}: release.signatureAsset "${release.signatureAsset}" is invalid`);
-  }
 }
 
 function checkUpstream(upstream, errors, ctx) {
@@ -295,9 +292,13 @@ function checkInstallSpec(install, kind, errors, ctx) {
   }
 
   if (install.layout !== 'plugins-root') {
-    errors.push(`${ctx}: plugin install.layout must be "plugins-root"`);
+    errors.push(`${ctx}: ${kind} install.layout must be "plugins-root"`);
   }
-  if (!isSafePureDllFilename(install.entryDll)) {
+  if (kind === 'component') {
+    if (install.entryDll !== undefined && install.entryDll !== '' && !isSafePureDllFilename(install.entryDll)) {
+      errors.push(`${ctx}: component install.entryDll "${install.entryDll}" must be a pure .dll filename without path separators`);
+    }
+  } else if (!isSafePureDllFilename(install.entryDll)) {
     errors.push(`${ctx}: install.entryDll "${install.entryDll}" must be a non-empty pure .dll filename without path separators`);
   }
   if (install.auxiliaryDlls !== undefined) {
@@ -339,13 +340,13 @@ export function validatePluginManifest(manifest, sourceLabel = 'gakuloader-plugi
     errors.push(`${sourceLabel}: id "${manifest.id}" must match ${PLUGIN_ID_RE}`);
   }
   if (!VALID_KINDS.has(manifest.kind)) {
-    errors.push(`${sourceLabel}: kind "${manifest.kind}" must be plugin|system-plugin|loader`);
+    errors.push(`${sourceLabel}: kind "${manifest.kind}" must be plugin|system-plugin|loader|component`);
   }
   if (typeof manifest.systemPlugin !== 'boolean') {
     errors.push(`${sourceLabel}: systemPlugin must be a boolean`);
   } else if (manifest.kind === 'system-plugin' && !manifest.systemPlugin) {
     errors.push(`${sourceLabel}: systemPlugin must be true when kind is "system-plugin"`);
-  } else if ((manifest.kind === 'plugin' || manifest.kind === 'loader') && manifest.systemPlugin) {
+  } else if ((manifest.kind === 'plugin' || manifest.kind === 'loader' || manifest.kind === 'component') && manifest.systemPlugin) {
     errors.push(`${sourceLabel}: systemPlugin must be false when kind is "${manifest.kind}"`);
   }
   if (!isNonEmptyString(manifest.name)) {
@@ -445,7 +446,7 @@ function validateLatestReleaseRecord(latest, errors, ctx, { requireShaWhenPresen
   } else if (requireShaWhenPresent) {
     errors.push(`${ctx}: latest.sha256 is required when latest is non-null`);
   }
-  for (const urlField of ['checksumAssetUrl', 'signatureAssetUrl', 'checksumUrl', 'signatureUrl']) {
+  for (const urlField of ['checksumAssetUrl', 'checksumUrl']) {
     if (latest[urlField] !== undefined && latest[urlField] !== null && !isValidHttpsUrl(latest[urlField])) {
       errors.push(`${ctx}: latest.${urlField} must be a valid https:// URL`);
     }
@@ -465,26 +466,6 @@ export function validateRegistryFeed(data, expectedFeed, sourceLabel = `${expect
   }
   if (!isValidIsoTimestamp(data.updatedAt)) {
     errors.push(`${sourceLabel}: updatedAt must be a valid ISO-8601 timestamp`);
-  }
-  if (expectedFeed === 'official') {
-    if (!isPlainObject(data.signing)) {
-      errors.push(`${sourceLabel}: signing metadata is required for official feed`);
-    } else {
-      if (data.signing.algorithm !== 'Ed25519') {
-        errors.push(`${sourceLabel}: signing.algorithm must be "Ed25519"`);
-      }
-      if (data.signing.domainPrefix !== 'gakuloader release') {
-        errors.push(`${sourceLabel}: signing.domainPrefix must be "gakuloader release"`);
-      }
-      if (!isNonEmptyString(data.signing.publicKeyBase64)) {
-        errors.push(`${sourceLabel}: signing.publicKeyBase64 is required`);
-      } else {
-        const keyBytes = Buffer.from(data.signing.publicKeyBase64, 'base64');
-        if (keyBytes.length !== 32 || keyBytes.toString('base64') !== data.signing.publicKeyBase64) {
-          errors.push(`${sourceLabel}: signing.publicKeyBase64 must be canonical Base64 of a 32-byte Ed25519 public key`);
-        }
-      }
-    }
   }
   if (!Array.isArray(data.packages)) {
     errors.push(`${sourceLabel}: packages must be an array`);
@@ -512,7 +493,7 @@ export function validateRegistryFeed(data, expectedFeed, sourceLabel = `${expect
       errors.push(`${ctx}: systemPlugin must be a boolean`);
     } else if (pkg.kind === 'system-plugin' && !pkg.systemPlugin) {
       errors.push(`${ctx}: systemPlugin must be true for system-plugin`);
-    } else if ((pkg.kind === 'plugin' || pkg.kind === 'loader') && pkg.systemPlugin) {
+    } else if ((pkg.kind === 'plugin' || pkg.kind === 'loader' || pkg.kind === 'component') && pkg.systemPlugin) {
       errors.push(`${ctx}: systemPlugin must be false for ${pkg.kind}`);
     }
     if (!isNonEmptyString(pkg.name)) errors.push(`${ctx}: name is required`);

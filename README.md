@@ -13,10 +13,8 @@ Central plugin registry, validation tooling, and GitHub topic discovery snapshot
 
 GakuMarket enforces five trust levels determined by client subscription configuration (remote manifests cannot self-assign `official` status):
 
-1. **`official`** (`official.json`): Core loader (`gakuloader.core`) and official system plugins (`gaku.market`). Verified with `SHA256SUMS.txt` and Ed25519 `SHA256SUMS.sig` against the built-in release public key:
-   - Algorithm: `Ed25519`
-   - Domain prefix: `gakuloader release`
-   - Public key (Base64 raw 32 bytes): `NbiL01bQ9zjJsiCPZ2e1yToLGgnx/IhetcalK8yeOPQ=`
+1. **`official`** (`official.json`): Core loader (`gakuloader.core`) and official system plugins (`gaku.market`). Verified via HTTPS, Origin Pinning, `gakuloader-plugin.json` consistency, and SHA-256 (`SHA256SUMS.txt` / release asset digest).
+   - Security boundary: The release hosting platform and maintainer accounts are the trust root; SHA-256 validates download/payload integrity rather than independent cryptographic authenticity.
 2. **`curated`** (`curated.json`): Community and companion plugins reviewed via Pull Request. Verified by SHA-256 and `gakuloader-plugin.json` consistency.
 3. **`custom-feed`**: User-added HTTPS feeds.
 4. **`github-discovered`** (`dist/tagged.json` or live GitHub API): Repositories tagged with `gakumas`, `gakumas-plugin`, or `gakuloader-plugin` containing a valid root `gakuloader-plugin.json`. Displayed as unreviewed in UI.
@@ -69,7 +67,7 @@ Your repository root (and Release ZIP archive) must contain `gakuloader-plugin.j
 Key validation rules:
 - `schema` must be `"gakuloader-plugin/1"`.
 - `id` must match `^[a-z0-9][a-z0-9._-]{1,63}$`.
-- `kind` must be `"plugin"`, `"system-plugin"`, or `"loader"` (`systemPlugin` must match `kind === "system-plugin"`).
+- `kind` must be `"plugin"`, `"system-plugin"`, `"loader"`, or `"component"` (`systemPlugin` must be `true` only when `kind === "system-plugin"`).
 - For `"plugin"` and `"system-plugin"`, `install.layout` must be `"plugins-root"` and `install.entryDll` must be a pure `.dll` filename without path separators or traversal (`..`).
 - All URLs must use `https://`.
 
