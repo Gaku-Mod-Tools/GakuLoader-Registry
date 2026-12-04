@@ -1,7 +1,7 @@
 {
   "schema": "gakuloader-registry/1",
   "feed": "curated",
-  "updatedAt": "2026-12-04T09:40:00Z",
+  "updatedAt": "2026-12-04T13:40:00Z",
   "packages": [
     {
       "id": "gakumotion",
@@ -70,7 +70,7 @@
       "verifiedAt": "2026-12-01T14:00:00Z",
       "addedAt": "2026-12-01T14:00:00Z",
       "distributionChannel": "author",
-      "reviewStatus": "reviewed",
+      "reviewStatus": "unreviewed",
       "latest": null
     },
     {
@@ -127,7 +127,7 @@
       "verifiedAt": "2026-12-01T14:00:00Z",
       "addedAt": "2026-12-01T14:00:00Z",
       "distributionChannel": "author",
-      "reviewStatus": "reviewed",
+      "reviewStatus": "unreviewed",
       "latest": null
     },
     {
@@ -191,7 +191,7 @@
       "verifiedAt": "2026-12-01T14:00:00Z",
       "addedAt": "2026-12-01T14:00:00Z",
       "distributionChannel": "author",
-      "reviewStatus": "reviewed",
+      "reviewStatus": "unreviewed",
       "latest": null
     },
     {
@@ -265,7 +265,7 @@
       "verifiedAt": "2026-12-01T14:00:00Z",
       "addedAt": "2026-12-01T14:00:00Z",
       "distributionChannel": "author",
-      "reviewStatus": "reviewed",
+      "reviewStatus": "unreviewed",
       "latest": null
     },
     {
@@ -324,7 +324,7 @@
       "verifiedAt": "2026-12-01T14:00:00Z",
       "addedAt": "2026-12-01T14:00:00Z",
       "distributionChannel": "author",
-      "reviewStatus": "reviewed",
+      "reviewStatus": "unreviewed",
       "latest": null
     },
     {
@@ -449,136 +449,7 @@
       "verifiedAt": "2026-12-01T14:00:00Z",
       "addedAt": "2026-12-01T14:00:00Z",
       "distributionChannel": "author",
-      "reviewStatus": "reviewed",
-      "latest": null
-    },
-    {
-      "id": "gaku.vrify",
-      "kind": "plugin",
-      "systemPlugin": false,
-      "name": "GakuVRify",
-      "localizedNames": {
-        "zh-Hans": "GakuVRify (OpenXR VR)",
-        "ja": "GakuVRify (OpenXR VR)"
-      },
-      "summary": "Unofficial OpenXR VR mod for Gakuen IDOLM@STER (GakuLoader plugin integration).",
-      "localizedSummaries": {
-        "en": "Unofficial OpenXR VR mod for Gakuen IDOLM@STER (GakuLoader plugin integration).",
-        "zh-Hans": "面向《学园偶像大师》的非官方 OpenXR VR 模组（GakuLoader 插件集成版）。",
-        "ja": "学園アイドルマスター向けの非公式 OpenXR VR MOD（GakuLoader プラグイン統合版）。"
-      },
-      "authors": [
-        "KagaminTheMirror"
-      ],
-      "maintainers": [
-        "crested-ezios"
-      ],
-      "license": "GPL-3.0-only",
-      "categories": [
-        "vr",
-        "camera"
-      ],
-      "tags": [
-        "vr",
-        "openxr",
-        "stereo",
-        "camera"
-      ],
-      "links": {
-        "repository": "https://github.com/crested-ezios/gakumas-VRify",
-        "issues": "https://github.com/crested-ezios/gakumas-VRify/issues",
-        "homepage": "https://github.com/crested-ezios/gakumas-VRify"
-      },
-      "repository": "https://github.com/crested-ezios/gakumas-VRify",
-      "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/gakumas-VRify/main/gakuloader-plugin.json",
-      "compatibility": {
-        "minLoaderVersion": ">=1.1.0",
-        "abiVersion": 1
-      },
-      "dependencies": [],
-      "conflicts": [],
-      "release": {
-        "provider": "github-releases",
-        "assetPattern": "GakuVRify-*-win-x64.zip",
-        "prereleaseAssetPattern": "GakuVRify-*-win-x64.zip",
-        "checksumAsset": "SHA256SUMS.txt"
-      },
-      "install": {
-        "layout": "plugins-root",
-        "entryDll": "GakuVRify.dll",
-        "auxiliaryDlls": [
-          "openxr_loader.dll"
-        ],
-        "preservePaths": []
-      },
-      "verifiedAt": "2026-12-04T09:40:00Z",
-      "addedAt": "2026-12-04T09:40:00Z",
-      "distributionChannel": "community",
-      "reviewStatus": "reviewed",
-      "latest": null
-    },
-    {
-      "id": "gakumas.localify",
-      "kind": "plugin",
-      "systemPlugin": false,
-      "name": "Gakumas Localify (hosted)",
-      "localizedNames": {
-        "zh-Hans": "Gakumas Localify 汉化与增强插件（托管版）",
-        "ja": "Gakumas Localify（GakuLoader ホスト版）"
-      },
-      "summary": "Localization, UI font/texture replacement, and free camera plugin for Gakuen IDOLM@STER (hosted by GakuLoader).",
-      "localizedSummaries": {
-        "en": "Localization, UI font/texture replacement, and free camera plugin for Gakuen IDOLM@STER (hosted by GakuLoader).",
-        "zh-Hans": "由 GakuLoader 托管的《学园偶像大师》本地化翻译、UI 字体/纹理替换与自由视角增强插件。",
-        "ja": "GakuLoader ホスト対応の学園アイドルマスター日本語/中国語ローカライズ・フォント/テクスチャ置換・フリーカメラプラグイン。"
-      },
-      "authors": [
-        "chinosk"
-      ],
-      "maintainers": [
-        "crested-ezios"
-      ],
-      "license": "GPL-3.0-only",
-      "categories": [
-        "localization",
-        "graphics"
-      ],
-      "tags": [
-        "localify",
-        "translation",
-        "camera",
-        "hosted"
-      ],
-      "links": {
-        "repository": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm",
-        "issues": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm/issues",
-        "homepage": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm"
-      },
-      "repository": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm",
-      "defaultBranch": "main",
-      "manifestUrl": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm/raw/main/gakuloader-plugin.json",
-      "compatibility": {
-        "minLoaderVersion": ">=1.1.0",
-        "abiVersion": 1
-      },
-      "dependencies": [],
-      "conflicts": [],
-      "release": {
-        "provider": "gitee-releases",
-        "assetPattern": "GakuLocalify-*-win-x64.zip",
-        "prereleaseAssetPattern": "GakuLocalify-*-win-x64.zip",
-        "checksumAsset": "SHA256SUMS.txt"
-      },
-      "install": {
-        "layout": "plugins-root",
-        "entryDll": "GakuLocalify.dll",
-        "auxiliaryDlls": [],
-        "preservePaths": []
-      },
-      "verifiedAt": "2026-12-04T10:50:00Z",
-      "addedAt": "2026-12-04T10:50:00Z",
-      "distributionChannel": "community",
-      "reviewStatus": "reviewed",
+      "reviewStatus": "unreviewed",
       "latest": null
     }
   ]
