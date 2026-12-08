@@ -451,6 +451,37 @@
       "distributionChannel": "author",
       "reviewStatus": "unreviewed",
       "latest": null
+    },
+    {
+      "id": "gakumas.localify",
+      "kind": "plugin",
+      "systemPlugin": false,
+      "name": "gkms-localify-dmm",
+      "summary": "Hosted Localify for GakuLoader.",
+      "localizedSummaries": {"zh-Hans": "GakuLoader 托管的汉化与资源替换插件。"},
+      "authors": ["chinosk"],
+      "maintainers": ["crested-ezios"],
+      "license": "GPL-3.0-only",
+      "categories": ["localization"],
+      "tags": ["localify", "translation", "hosted"],
+      "repository": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm",
+      "defaultBranch": "main",
+      "manifestUrl": "https://gitee.com/Abstergo_Ezios/gkms-localify-dmm/raw/main/gakuloader-plugin.json",
+      "compatibility": {"minLoaderVersion": ">=1.1.0", "abiVersion": 1},
+      "dependencies": [],
+      "conflicts": [],
+      "release": {
+        "provider": "gitee-releases",
+        "assetPattern": "GakuLocalify-*-win-x64.zip",
+        "prereleaseAssetPattern": "GakuLocalify-*-win-x64.zip",
+        "checksumAsset": "SHA256SUMS.txt"
+      },
+      "install": {"layout": "plugins-root", "entryDll": "GakuLocalify.dll", "auxiliaryDlls": [], "preservePaths": []},
+      "verifiedAt": "2026-12-08T14:38:21Z",
+      "addedAt": "2026-12-08T14:38:21Z",
+      "distributionChannel": "author",
+      "reviewStatus": "unreviewed",
+      "latest": null
     }
   ]
 }
