@@ -38,6 +38,8 @@
       "defaultBranch": "main",
       "localizedReadmes": {
         "zh-CN": "README.md",
+        "en": "README.en.md",
+        "ja": "README.ja.md",
         "default": "README.md"
       },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuMotion/main/gakuloader-plugin.json",
@@ -103,6 +105,8 @@
       "defaultBranch": "main",
       "localizedReadmes": {
         "zh-CN": "README.md",
+        "en": "README.en.md",
+        "ja": "README.ja.md",
         "default": "README.md"
       },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuAudio/main/gakuloader-plugin.json",
@@ -161,6 +165,8 @@
       "defaultBranch": "main",
       "localizedReadmes": {
         "en": "README.md",
+        "zh-CN": "README.zh-CN.md",
+        "ja": "README.ja.md",
         "default": "README.md"
       },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/ScreenshotManager/main/gakuloader-plugin.json",
@@ -225,6 +231,8 @@
       "defaultBranch": "main",
       "localizedReadmes": {
         "zh-CN": "README.md",
+        "en": "README.en.md",
+        "ja": "README.ja.md",
         "default": "README.md"
       },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/VideoExporter/main/gakuloader-plugin.json",
@@ -296,6 +304,12 @@
       ],
       "repository": "https://github.com/crested-ezios/GakuBurstBridge",
       "defaultBranch": "main",
+      "localizedReadmes": {
+        "zh-CN": "README.md",
+        "en": "README.en.md",
+        "ja": "README.ja.md",
+        "default": "README.md"
+      },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuBurstBridge/main/gakuloader-plugin.json",
       "compatibility": {
         "minLoaderVersion": ">=1.1.0",
@@ -361,6 +375,7 @@
       "localizedReadmes": {
         "en": "README.md",
         "zh-CN": "README.zh-CN.md",
+        "ja": "README.ja.md",
         "default": "README.md"
       },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuAutoTools/main/gakuloader-plugin.json",
@@ -396,7 +411,8 @@
       "summary": "Hosts gkms-localify-dmm-RE inside GakuLoader with cooperative DXGI SwapChain and diagnostic hooks.",
       "localizedSummaries": {
         "en": "Hosts gkms-localify-dmm-RE inside GakuLoader with cooperative DXGI SwapChain and diagnostic hooks.",
-        "zh-Hans": "在 GakuLoader 宿主内协同承载 gkms-localify-dmm-RE 运行时与 DXGI SwapChain 叠加层。"
+        "zh-Hans": "在 GakuLoader 宿主内协同承载 gkms-localify-dmm-RE 运行时与 DXGI SwapChain 叠加层。",
+        "ja": "GakuLoader ホスト内で協調動作する DXGI SwapChain および診断フックとともに gkms-localify-dmm-RE をホストします。"
       },
       "authors": [
         "chihya72"
@@ -425,6 +441,8 @@
       "defaultBranch": "main",
       "localizedReadmes": {
         "en": "README.md",
+        "zh-CN": "README.zh-CN.md",
+        "ja": "README.ja.md",
         "default": "README.md"
       },
       "manifestUrl": "https://raw.githubusercontent.com/crested-ezios/GakuLocalifyReHost/main/gakuloader-plugin.json",

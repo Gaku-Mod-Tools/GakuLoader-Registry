@@ -1,3 +1,5 @@
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+
 # GakuLoader-Registry
 
 Central plugin registry, validation tooling, and GitHub topic discovery snapshots for the **GakuLoader** Plugin Marketplace (`gakuloader-plugin/1`).
