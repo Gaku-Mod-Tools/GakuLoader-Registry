@@ -93,9 +93,13 @@
         "updater",
         "system-plugin"
       ],
+      "icon": "assets/gakumarket-icon-light.svg",
+      "iconDark": "assets/gakumarket-icon-dark.svg",
       "repository": "https://github.com/Gaku-Mod-Tools/GakuMarket",
       "localizedReadmes": {
-        "en": "README.md",
+        "zh-CN": "README.md",
+        "en": "README.en.md",
+        "ja": "README.ja.md",
         "default": "README.md"
       },
       "manifestUrl": "https://raw.githubusercontent.com/Gaku-Mod-Tools/GakuMarket/main/gakuloader-plugin.json",
