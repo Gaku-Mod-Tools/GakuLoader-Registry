@@ -2,15 +2,50 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   isValidSemVer,
+  validateBundleSnapshot,
   validateChangesSnapshot,
   validatePluginManifest,
   validateTaggedSnapshot,
 } from './validate-registry.mjs';
 
 export const DISCOVERY_TOPICS = ['gakumas', 'gakumas-plugin', 'gakuloader-plugin'];
+export const MOD_DIRECTORY_REPO_URL = 'https://github.com/Gaku-Mod-Tools/Mod-Directory';
+export const MOD_DIRECTORY_README_URL = 'https://raw.githubusercontent.com/Gaku-Mod-Tools/Mod-Directory/main/README.md';
+
+const KNOWN_GAKULOADER_PLUGINS = new Set([
+  'gakustage',
+  'gakuactors',
+  'gakultm',
+  'gakusmm',
+  'gakusrm',
+  'gakufsr4',
+  'gakumotion',
+  'gkms-localify-dmm-re',
+  'gakulocalifyrehost',
+  'gakumas-vrify',
+]);
+
+const EXCLUDED_MOD_DIRECTORY_REPOS = new Set([
+  'maagakumasu',
+  'gkmasobjectmanager',
+  'gkms-meta-dec',
+  'gakumas_mod',
+  'hiro-gakumas-hero',
+  'gakumasassetexplorer',
+  'gakumas_helper',
+  'kotones-auto-assistant',
+  'gakuloader-api',
+  'gakuloader-registry',
+]);
+
+const NEGATIVE_GAKULOADER_RE = /(?:不依赖|does\s+not\s+depend\s+on|independent\s+of|without)\s*`?gakuloader`?/i;
+const GITHUB_REPO_URL_RE = /^https:\/\/github\.com\/([^/\s#?]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i;
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MAX_DISCOVERED_REPOS = 60;
+const MAX_README_SUMMARY_LEN = 240;
 
 const EPHEMERAL_BRANCH_PREFIXES = [
   'pr/',
@@ -194,8 +229,12 @@ function getWithdrawnReason(release, withdrawnEntries = [], pluginId = null) {
 }
 
 export function compareReleaseRecords(a, b) {
-  const semverCmp = compareSemVerDesc(a?.version, b?.version);
-  if (semverCmp !== null && semverCmp !== 0) return semverCmp;
+  const aSemver = parseSemVer(a?.version);
+  const bSemver = parseSemVer(b?.version);
+  if (aSemver && bSemver) {
+    const semverCmp = compareSemVerDesc(a.version, b.version);
+    if (semverCmp !== 0) return semverCmp;
+  }
 
   const aTime = Date.parse(a?.publishedAt ?? '');
   const bTime = Date.parse(b?.publishedAt ?? '');
@@ -512,6 +551,7 @@ export function classifyReleasesIntoChannels({
 
   for (const bucket of orderedBuckets) {
     const sortedRecords = [...bucket.records].sort(compareReleaseRecords);
+    if (bucket.source !== 'explicit' && sortedRecords.length === 0) continue;
     const usable = sortedRecords.filter((r) => !r.withdrawn && Boolean(r.downloadUrl));
     const withdrawnRecs = sortedRecords.filter((r) => r.withdrawn);
 
@@ -709,9 +749,199 @@ async function fetchBranchContainingCommitWithBudget(compareCommit, repo, sha, c
   return null;
 }
 
+export function extractGitHubFullName(url) {
+  if (typeof url !== 'string') return null;
+  const match = GITHUB_REPO_URL_RE.exec(url.trim());
+  if (!match) return null;
+  return `${match[1]}/${match[2]}`;
+}
+
+function stripInlineMarkdown(text) {
+  if (typeof text !== 'string') return '';
+  return text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractReadmeSummary(markdown) {
+  if (typeof markdown !== 'string' || !markdown.trim()) return null;
+  const lines = markdown.split(/\r?\n/);
+  let inCodeFence = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.startsWith('```')) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence || !line) continue;
+    if (/^#{1,6}\s/.test(line)) continue;
+    if (/^[-*_]{3,}$/.test(line)) continue;
+    if (/^\|/.test(line)) continue;
+    if (/^>/.test(line)) continue;
+    if (/^<(?:\s*\/?\s*(?:div|p|img|a|br|picture|source|h[1-6]|center|table|details|summary|!--))/i.test(line)) continue;
+    if (/^(?:\[!\[|!\[)/.test(line)) continue;
+    // Skip language switcher rows like "**简体中文** | [English](README.en.md)"
+    if (line.includes('|') && /\[[^\]]+\]\([^)]*README[^)]*\)/i.test(line)) continue;
+
+    const cleaned = stripInlineMarkdown(line);
+    if (!cleaned || cleaned.length < 4) continue;
+    if (cleaned.length <= MAX_README_SUMMARY_LEN) return cleaned;
+    return `${cleaned.slice(0, MAX_README_SUMMARY_LEN - 1).trimEnd()}…`;
+  }
+  return null;
+}
+
+export function parseModDirectoryReadme(markdown) {
+  if (typeof markdown !== 'string' || !markdown.trim()) return [];
+  const results = [];
+  const seen = new Set();
+  let currentSection = '';
+  const linkRe = /\[([^\]]+)\]\((https:\/\/github\.com\/[^)\s]+)\)/gi;
+
+  for (const rawLine of markdown.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const h3Match = /^###\s+(.+)$/.exec(line);
+    if (h3Match) {
+      currentSection = stripInlineMarkdown(h3Match[1]);
+      continue;
+    }
+    if (/^##\s+/.test(line)) {
+      currentSection = '';
+      continue;
+    }
+    if (!line.startsWith('|') || !line.includes('github.com/')) continue;
+
+    const cells = line
+      .split('|')
+      .map((c) => c.trim())
+      .filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+    if (cells.length < 2) continue;
+    if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+
+    const updatedRaw = cells.length >= 4 ? cells[cells.length - 1] : '';
+    if (updatedRaw.includes('已失效')) continue;
+    const updatedDate = /^\d{4}-\d{2}-\d{2}$/.test(updatedRaw) ? updatedRaw : undefined;
+
+    const projectCell = cells[0];
+    const descriptionCell = stripInlineMarkdown(cells[1] ?? '');
+
+    const links = [];
+    linkRe.lastIndex = 0;
+    let m;
+    while ((m = linkRe.exec(projectCell)) !== null) {
+      const fullName = extractGitHubFullName(m[2]);
+      if (!fullName) continue;
+      links.push({
+        label: stripInlineMarkdown(m[1]),
+        fullName,
+        repositoryUrl: `https://github.com/${fullName}`,
+        owner: fullName.split('/')[0],
+        repoName: fullName.split('/')[1],
+      });
+    }
+    if (links.length === 0) continue;
+
+    const mentionsGakuLoader = /gakuloader/i.test(line);
+    const hasNegativeHint = NEGATIVE_GAKULOADER_RE.test(line);
+    const hasGakuLoaderHint = mentionsGakuLoader && !hasNegativeHint;
+    const primary = links[0];
+
+    for (let i = 0; i < links.length; i++) {
+      const link = links[i];
+      const repoLower = link.repoName.toLowerCase();
+      if (EXCLUDED_MOD_DIRECTORY_REPOS.has(repoLower)) continue;
+      const isKnownPlugin = KNOWN_GAKULOADER_PLUGINS.has(repoLower);
+      if (!hasGakuLoaderHint && !isKnownPlugin) continue;
+
+      const key = link.fullName.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const isForkLink = i > 0;
+      const relationHint = isForkLink
+        ? 'fork'
+        : links.length > 1
+          ? 'upstream'
+          : (hasGakuLoaderHint ? 'plugin' : 'related');
+
+      const displayName = isForkLink
+        ? `${primary.label} (${link.label})`
+        : link.label;
+
+      const modDirectory = {
+        name: displayName || link.repoName,
+        ...(descriptionCell ? { description: descriptionCell } : {}),
+        ...(currentSection ? { section: currentSection } : {}),
+        relationHint,
+        ...(updatedDate ? { updatedDate } : {}),
+        hasGakuLoaderHint,
+      };
+
+      const entry = {
+        fullName: link.fullName,
+        repositoryUrl: link.repositoryUrl,
+        ...(isForkLink ? {
+          upstream: {
+            repository: primary.repositoryUrl,
+            relationship: 'fork',
+            authors: [primary.owner],
+          },
+        } : {}),
+        modDirectory,
+      };
+      results.push(entry);
+    }
+  }
+
+  return results;
+}
+
+function stripReleaseRecordForBundle(record) {
+  if (!record || typeof record !== 'object') return record;
+  if (!('releaseNotes' in record) && !('body' in record)) return record;
+  const copy = { ...record };
+  delete copy.releaseNotes;
+  delete copy.body;
+  return copy;
+}
+
+function stripChannelForBundle(ch) {
+  if (!ch || typeof ch !== 'object') return ch;
+  return {
+    ...ch,
+    latestStable: stripReleaseRecordForBundle(ch.latestStable),
+    latestPrerelease: stripReleaseRecordForBundle(ch.latestPrerelease),
+  };
+}
+
+function makeEmptyFeeds(generatedAt) {
+  return {
+    official: { schema: 'gakuloader-registry/1', feed: 'official', updatedAt: generatedAt, packages: [] },
+    curated: { schema: 'gakuloader-registry/1', feed: 'curated', updatedAt: generatedAt, packages: [] },
+    withdrawn: { schema: 'gakuloader-registry/1', feed: 'withdrawn', updatedAt: generatedAt, entries: [] },
+    compatibility: { schema: 'gakuloader-compatibility/1', updatedAt: generatedAt, entries: [] },
+  };
+}
+
+function lookupCaseInsensitive(mapObj, key) {
+  if (!mapObj || typeof mapObj !== 'object' || !key) return undefined;
+  if (Object.prototype.hasOwnProperty.call(mapObj, key)) return mapObj[key];
+  const lower = key.toLowerCase();
+  for (const [k, v] of Object.entries(mapObj)) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  return undefined;
+}
+
 function createOfflineProvider(fixtureData) {
   const compareCommit = async (repo, branch, sha) => {
-    const map = fixtureData.commitCompare?.[repo.full_name];
+    const map = lookupCaseInsensitive(fixtureData.commitCompare, repo.full_name);
     if (!map) return null;
     return map[`${branch}...${sha}`] ?? map[`${branch}...${sha.toLowerCase()}`] ?? null;
   };
@@ -722,18 +952,18 @@ function createOfflineProvider(fixtureData) {
       return fixtureData.reposByTopic?.[topic] ?? [];
     },
     async fetchManifestRaw(repo) {
-      const entry = fixtureData.manifests?.[repo.full_name];
+      const entry = lookupCaseInsensitive(fixtureData.manifests, repo.full_name);
       if (entry === undefined || entry === null) return null;
       return typeof entry === 'string' ? entry : JSON.stringify(entry);
     },
     async fetchReleases(repo) {
-      return fixtureData.releases?.[repo.full_name] ?? [];
+      return lookupCaseInsensitive(fixtureData.releases, repo.full_name) ?? [];
     },
     async fetchBranches(repo) {
-      return fixtureData.branches?.[repo.full_name] ?? [];
+      return lookupCaseInsensitive(fixtureData.branches, repo.full_name) ?? [];
     },
     async fetchBranchForCommit(repo, sha) {
-      const map = fixtureData.commitBranches?.[repo.full_name];
+      const map = lookupCaseInsensitive(fixtureData.commitBranches, repo.full_name);
       if (!map) return null;
       return map[sha] ?? map[sha.toLowerCase()] ?? null;
     },
@@ -745,6 +975,15 @@ function createOfflineProvider(fixtureData) {
     },
     async fetchOwnerProfile(login) {
       return fixtureData.owners?.[login] ?? null;
+    },
+    async fetchModDirectoryReadme() {
+      return fixtureData.modDirectoryReadme ?? null;
+    },
+    async fetchRepoMeta(fullName) {
+      return lookupCaseInsensitive(fixtureData.repoMeta, fullName) ?? null;
+    },
+    async fetchReadmeRaw(repo) {
+      return lookupCaseInsensitive(fixtureData.readmes, repo.full_name) ?? null;
     },
   };
 }
@@ -839,6 +1078,151 @@ function createGitHubProvider(token) {
         ...(data.html_url ? { profileUrl: data.html_url } : {}),
       };
     },
+    async fetchModDirectoryReadme() {
+      const res = await fetch(MOD_DIRECTORY_README_URL, {
+        headers: { 'User-Agent': 'GakuLoader-Registry-Crawler/1.0' },
+      });
+      if (!res.ok) return null;
+      return res.text();
+    },
+    async fetchRepoMeta(fullName) {
+      if (!fullName) return null;
+      return fetchJson(`https://api.github.com/repos/${fullName}`);
+    },
+    async fetchReadmeRaw(repo) {
+      const ref = repo.default_branch || 'main';
+      const apiUrl = `https://api.github.com/repos/${repo.full_name}/contents/README.md?ref=${encodeURIComponent(ref)}`;
+      const res = await fetch(apiUrl, {
+        headers: {
+          ...apiHeaders,
+          Accept: 'application/vnd.github.raw+json',
+        },
+      });
+      if (!res.ok) return null;
+      return res.text();
+    },
+  };
+}
+
+async function resolveOwnerProfile(provider, ownerCache, repo) {
+  const ownerLogin = repo.owner?.login || repo.full_name.split('/')[0];
+  if (!ownerLogin) return null;
+  const cacheKey = ownerLogin.toLowerCase();
+  if (!ownerCache.has(cacheKey)) {
+    let fetched = null;
+    if (typeof provider.fetchOwnerProfile === 'function') {
+      try {
+        fetched = await provider.fetchOwnerProfile(ownerLogin);
+      } catch {
+        fetched = null;
+      }
+    }
+    ownerCache.set(cacheKey, fetched || {
+      login: ownerLogin,
+      ...(repo.owner?.avatar_url ? { avatarUrl: repo.owner.avatar_url } : {}),
+      ...(repo.owner?.html_url ? { profileUrl: repo.owner.html_url } : { profileUrl: `https://github.com/${ownerLogin}` }),
+    });
+  }
+  return ownerCache.get(cacheKey);
+}
+
+async function fetchAndClassifyRepoReleases({
+  provider,
+  repo,
+  manifest,
+  defaultBranch,
+  withdrawnEntries,
+}) {
+  const releases = await provider.fetchReleases(repo);
+
+  let rawBranches = [];
+  if (typeof provider.fetchBranches === 'function') {
+    try {
+      rawBranches = await provider.fetchBranches(repo);
+    } catch {
+      rawBranches = [];
+    }
+  }
+  const nonEphemeralBranches = normalizeBranchNames(rawBranches).filter((b) => !isEphemeralBranch(b));
+
+  const explicitRules = Array.isArray(manifest?.release?.channels) ? manifest.release.channels : [];
+  const commitBranches = {};
+  let shaLookups = 0;
+  const compareBudget = { remaining: MAX_COMPARE_LOOKUPS_PER_REPO };
+  if (typeof provider.fetchBranchForCommit === 'function') {
+    for (const rel of releases) {
+      if (!rel || rel.draft) continue;
+      const target = typeof rel.target_commitish === 'string' ? rel.target_commitish.trim() : '';
+      if (!COMMIT_SHA_RE.test(target)) continue;
+      const shaKey = target.toLowerCase();
+      if (commitBranches[shaKey] !== undefined) continue;
+      const alreadyMatchedByTagOnly = explicitRules.some(
+        (r) => typeof r?.tagPattern === 'string' && !r.branch && globToRegExp(r.tagPattern).test(rel.tag_name)
+      );
+      if (alreadyMatchedByTagOnly) continue;
+      if (shaLookups >= MAX_SHA_LOOKUPS_PER_REPO) break;
+      shaLookups += 1;
+      try {
+        const hit = await provider.fetchBranchForCommit(repo, target);
+        let resolved = normalizeBranchNames(hit).filter((b) => !isEphemeralBranch(b));
+        if (
+          resolved.length === 0 &&
+          nonEphemeralBranches.length > 0 &&
+          compareBudget.remaining > 0 &&
+          typeof provider.fetchBranchContainingCommit === 'function'
+        ) {
+          const candidateBranches = orderCandidateBranchesForCommit(
+            nonEphemeralBranches,
+            defaultBranch,
+            rel.tag_name
+          );
+          if (candidateBranches.length > 0) {
+            const containingBranch = await provider.fetchBranchContainingCommit(
+              repo,
+              target,
+              candidateBranches,
+              rel.tag_name,
+              compareBudget
+            );
+            if (containingBranch) {
+              resolved = [containingBranch];
+            }
+          }
+        }
+        commitBranches[shaKey] = resolved;
+        commitBranches[target] = resolved;
+      } catch {
+        commitBranches[shaKey] = [];
+      }
+    }
+  }
+
+  const classified = classifyReleasesIntoChannels({
+    releases,
+    manifest,
+    defaultBranch,
+    branches: nonEphemeralBranches,
+    commitBranches,
+    withdrawnEntries,
+  });
+
+  const checksumCache = new Map();
+  const headRecords = new Set();
+  if (classified.latestRelease) headRecords.add(classified.latestRelease);
+  if (classified.latestPrerelease) headRecords.add(classified.latestPrerelease);
+  for (const ch of classified.channels) {
+    if (ch.latestStable) headRecords.add(ch.latestStable);
+    if (ch.latestPrerelease) headRecords.add(ch.latestPrerelease);
+  }
+  for (const rec of headRecords) {
+    await enrichReleaseChecksum(rec, provider.fetchText, checksumCache);
+  }
+
+  const hasPublishedRelease = classified.releases.some((r) => !r.withdrawn && Boolean(r.downloadUrl));
+
+  return {
+    ...classified,
+    hasPublishedRelease,
   };
 }
 
@@ -847,6 +1231,10 @@ export async function runCrawl({
   topics = DISCOVERY_TOPICS,
   previousTagged = null,
   withdrawnEntries = [],
+  official = null,
+  curated = null,
+  withdrawn = null,
+  compatibility = null,
   logger = console,
 }) {
   const repoMap = new Map();
@@ -901,90 +1289,13 @@ export async function runCrawl({
 
     const manifestSha256 = crypto.createHash('sha256').update(rawManifest, 'utf8').digest('hex');
     const defaultBranch = repo.default_branch || 'main';
-    const releases = await provider.fetchReleases(repo);
-
-    let rawBranches = [];
-    if (typeof provider.fetchBranches === 'function') {
-      try {
-        rawBranches = await provider.fetchBranches(repo);
-      } catch {
-        rawBranches = [];
-      }
-    }
-    const nonEphemeralBranches = normalizeBranchNames(rawBranches).filter((b) => !isEphemeralBranch(b));
-
-    const explicitRules = Array.isArray(manifest?.release?.channels) ? manifest.release.channels : [];
-    const commitBranches = {};
-    let shaLookups = 0;
-    const compareBudget = { remaining: MAX_COMPARE_LOOKUPS_PER_REPO };
-    if (typeof provider.fetchBranchForCommit === 'function') {
-      for (const rel of releases) {
-        if (!rel || rel.draft) continue;
-        const target = typeof rel.target_commitish === 'string' ? rel.target_commitish.trim() : '';
-        if (!COMMIT_SHA_RE.test(target)) continue;
-        const shaKey = target.toLowerCase();
-        if (commitBranches[shaKey] !== undefined) continue;
-        const alreadyMatchedByTagOnly = explicitRules.some(
-          (r) => typeof r?.tagPattern === 'string' && !r.branch && globToRegExp(r.tagPattern).test(rel.tag_name)
-        );
-        if (alreadyMatchedByTagOnly) continue;
-        if (shaLookups >= MAX_SHA_LOOKUPS_PER_REPO) break;
-        shaLookups += 1;
-        try {
-          const hit = await provider.fetchBranchForCommit(repo, target);
-          let resolved = normalizeBranchNames(hit).filter((b) => !isEphemeralBranch(b));
-          if (
-            resolved.length === 0 &&
-            nonEphemeralBranches.length > 0 &&
-            compareBudget.remaining > 0 &&
-            typeof provider.fetchBranchContainingCommit === 'function'
-          ) {
-            const candidateBranches = orderCandidateBranchesForCommit(
-              nonEphemeralBranches,
-              defaultBranch,
-              rel.tag_name
-            );
-            if (candidateBranches.length > 0) {
-              const containingBranch = await provider.fetchBranchContainingCommit(
-                repo,
-                target,
-                candidateBranches,
-                rel.tag_name,
-                compareBudget
-              );
-              if (containingBranch) {
-                resolved = [containingBranch];
-              }
-            }
-          }
-          commitBranches[shaKey] = resolved;
-          commitBranches[target] = resolved;
-        } catch {
-          commitBranches[shaKey] = [];
-        }
-      }
-    }
-
-    const classified = classifyReleasesIntoChannels({
-      releases,
+    const classified = await fetchAndClassifyRepoReleases({
+      provider,
+      repo,
       manifest,
       defaultBranch,
-      branches: nonEphemeralBranches,
-      commitBranches,
       withdrawnEntries,
     });
-
-    const checksumCache = new Map();
-    const headRecords = new Set();
-    if (classified.latestRelease) headRecords.add(classified.latestRelease);
-    if (classified.latestPrerelease) headRecords.add(classified.latestPrerelease);
-    for (const ch of classified.channels) {
-      if (ch.latestStable) headRecords.add(ch.latestStable);
-      if (ch.latestPrerelease) headRecords.add(ch.latestPrerelease);
-    }
-    for (const rec of headRecords) {
-      await enrichReleaseChecksum(rec, provider.fetchText, checksumCache);
-    }
 
     const { latestRelease, latestPrerelease } = classified;
 
@@ -993,28 +1304,7 @@ export async function runCrawl({
       : [...matchedTopics];
     repoTopics.sort();
 
-    const ownerLogin = repo.owner?.login || repo.full_name.split('/')[0];
-    let ownerProfile = null;
-    if (ownerLogin) {
-      const cacheKey = ownerLogin.toLowerCase();
-      if (!ownerCache.has(cacheKey)) {
-        let fetched = null;
-        if (typeof provider.fetchOwnerProfile === 'function') {
-          try {
-            fetched = await provider.fetchOwnerProfile(ownerLogin);
-          } catch {
-            fetched = null;
-          }
-        }
-        ownerCache.set(cacheKey, fetched || {
-          login: ownerLogin,
-          ...(repo.owner?.avatar_url ? { avatarUrl: repo.owner.avatar_url } : {}),
-          ...(repo.owner?.html_url ? { profileUrl: repo.owner.html_url } : { profileUrl: `https://github.com/${ownerLogin}` }),
-        });
-      }
-      ownerProfile = ownerCache.get(cacheKey);
-    }
-
+    const ownerProfile = await resolveOwnerProfile(provider, ownerCache, repo);
     const addedAt = prevAddedAt.get(repo.full_name.toLowerCase()) || provider.generatedAt;
 
     repositories.push({
@@ -1053,11 +1343,226 @@ export async function runCrawl({
     throw new Error([...taggedErrors, ...changesErrors].join('\n'));
   }
 
-  if (logger && typeof logger.log === 'function') {
-    logger.log(`Crawled ${repoMap.size} repos -> ${repositories.length} valid, ${skipped.length} skipped`);
+  const taggedKeys = new Set(repositories.map((r) => r.fullName.toLowerCase()));
+
+  // Pre-crawl Mod-Directory GakuLoader candidates
+  const discoveredByCanonical = new Map();
+  let modDirectoryReadme = null;
+  if (typeof provider.fetchModDirectoryReadme === 'function') {
+    try {
+      modDirectoryReadme = await provider.fetchModDirectoryReadme();
+    } catch {
+      modDirectoryReadme = null;
+    }
+  }
+  const candidates = parseModDirectoryReadme(modDirectoryReadme).slice(0, MAX_DISCOVERED_REPOS);
+  for (const candidate of candidates) {
+    const requestedKey = candidate.fullName.toLowerCase();
+    if (taggedKeys.has(requestedKey)) continue;
+
+    let repoMeta = null;
+    if (typeof provider.fetchRepoMeta === 'function') {
+      try {
+        repoMeta = await provider.fetchRepoMeta(candidate.fullName);
+      } catch {
+        repoMeta = null;
+      }
+    }
+    if (!repoMeta || repoMeta.disabled || repoMeta.archived || !repoMeta.full_name) {
+      continue;
+    }
+
+    const canonicalFullName = repoMeta.full_name;
+    const canonicalKey = canonicalFullName.toLowerCase();
+    if (taggedKeys.has(canonicalKey)) continue;
+
+    const isCanonicalCandidate = requestedKey === canonicalKey;
+    const existing = discoveredByCanonical.get(canonicalKey);
+    if (existing) {
+      if (isCanonicalCandidate && !existing.isCanonicalCandidate) {
+        existing.entry.modDirectory = candidate.modDirectory;
+        if (candidate.upstream) {
+          existing.entry.upstream = candidate.upstream;
+        } else {
+          delete existing.entry.upstream;
+        }
+        existing.isCanonicalCandidate = true;
+      }
+      continue;
+    }
+
+    const canonicalRepo = {
+      ...repoMeta,
+      full_name: canonicalFullName,
+      default_branch: repoMeta.default_branch || 'main',
+    };
+
+    let hasPluginManifest = false;
+    let effectiveManifest = { release: { provider: 'github-releases' } };
+    if (typeof provider.fetchManifestRaw === 'function') {
+      try {
+        const rawManifest = await provider.fetchManifestRaw(canonicalRepo);
+        if (rawManifest !== null) {
+          const parsed = JSON.parse(rawManifest);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            hasPluginManifest = true;
+            if (validatePluginManifest(parsed, `${canonicalFullName}/gakuloader-plugin.json`).length === 0) {
+              effectiveManifest = parsed;
+            }
+          }
+        }
+      } catch {
+        hasPluginManifest = false;
+      }
+    }
+
+    let summaryFromReadme = null;
+    if (typeof provider.fetchReadmeRaw === 'function') {
+      try {
+        const rawReadme = await provider.fetchReadmeRaw(canonicalRepo);
+        summaryFromReadme = extractReadmeSummary(rawReadme);
+      } catch {
+        summaryFromReadme = null;
+      }
+    }
+
+    const classified = await fetchAndClassifyRepoReleases({
+      provider,
+      repo: canonicalRepo,
+      manifest: effectiveManifest,
+      defaultBranch: canonicalRepo.default_branch,
+      withdrawnEntries,
+    });
+
+    const ownerProfile = await resolveOwnerProfile(provider, ownerCache, canonicalRepo);
+    const description =
+      typeof canonicalRepo.description === 'string' && canonicalRepo.description.trim()
+        ? canonicalRepo.description.trim()
+        : null;
+
+    const entry = {
+      fullName: canonicalFullName,
+      repositoryUrl: canonicalRepo.html_url || `https://github.com/${canonicalFullName}`,
+      defaultBranch: canonicalRepo.default_branch,
+      description,
+      summaryFromReadme,
+      stars: Number.isInteger(canonicalRepo.stargazers_count) ? canonicalRepo.stargazers_count : 0,
+      pushedAt: canonicalRepo.pushed_at || provider.generatedAt,
+      branches: classified.branches,
+      defaultChannel: classified.defaultChannel,
+      hasPluginManifest,
+      hasPublishedRelease: classified.hasPublishedRelease,
+      ...(ownerProfile ? { owner: ownerProfile } : {}),
+      ...(candidate.upstream ? { upstream: candidate.upstream } : {}),
+      modDirectory: candidate.modDirectory,
+      channels: classified.channels.map(stripChannelForBundle),
+      releases: classified.releases.map(stripReleaseRecordForBundle),
+    };
+
+    discoveredByCanonical.set(canonicalKey, { entry, isCanonicalCandidate });
   }
 
-  return { tagged, changes, skipped };
+  const discoveredRepos = [...discoveredByCanonical.values()]
+    .map((v) => v.entry)
+    .sort((a, b) => a.fullName.localeCompare(b.fullName, 'en'));
+
+  const discovered = {
+    schema: 'gakuloader-discovered/1',
+    generatedAt: provider.generatedAt,
+    sourceUrl: MOD_DIRECTORY_REPO_URL,
+    repositories: discoveredRepos,
+  };
+
+  // Pre-hydrate official/curated GitHub repos not already in tagged.json
+  const emptyFeeds = makeEmptyFeeds(provider.generatedAt);
+  const officialFeed = official ?? emptyFeeds.official;
+  const curatedFeed = curated ?? emptyFeeds.curated;
+  const withdrawnFeed = withdrawn ?? emptyFeeds.withdrawn;
+  const compatibilityFeed = compatibility ?? emptyFeeds.compatibility;
+
+  const curatedHydratedRepos = {};
+  const hydratePackages = [
+    ...(Array.isArray(officialFeed?.packages) ? officialFeed.packages : []),
+    ...(Array.isArray(curatedFeed?.packages) ? curatedFeed.packages : []),
+  ];
+  for (const pkg of hydratePackages) {
+    const fullName = extractGitHubFullName(pkg?.repository);
+    if (!fullName) continue;
+    const key = fullName.toLowerCase();
+    if (taggedKeys.has(key) || Object.prototype.hasOwnProperty.call(curatedHydratedRepos, key)) continue;
+
+    const defaultBranch = pkg.defaultBranch || 'main';
+    const syntheticRepo = {
+      full_name: fullName,
+      default_branch: defaultBranch,
+    };
+    const syntheticManifest = {
+      id: pkg.id,
+      release: pkg.release ?? { provider: 'github-releases' },
+      install: pkg.install,
+    };
+    try {
+      const classified = await fetchAndClassifyRepoReleases({
+        provider,
+        repo: syntheticRepo,
+        manifest: syntheticManifest,
+        defaultBranch,
+        withdrawnEntries,
+      });
+      curatedHydratedRepos[key] = {
+        branches: classified.branches,
+        defaultChannel: classified.defaultChannel,
+        hasPublishedRelease: classified.hasPublishedRelease,
+        channels: classified.channels.map(stripChannelForBundle),
+        releases: classified.releases.map(stripReleaseRecordForBundle),
+      };
+    } catch (err) {
+      if (logger && typeof logger.warn === 'function') {
+        logger.warn(`  [warn] failed to hydrate ${fullName}: ${err.message}`);
+      }
+    }
+  }
+
+  const taggedForBundle = {
+    ...tagged,
+    repositories: tagged.repositories.map((repo) => ({
+      ...repo,
+      channels: repo.channels.map(stripChannelForBundle),
+      releases: repo.releases.map(stripReleaseRecordForBundle),
+      latestRelease: stripReleaseRecordForBundle(repo.latestRelease),
+      ...(repo.latestPrerelease !== undefined
+        ? { latestPrerelease: stripReleaseRecordForBundle(repo.latestPrerelease) }
+        : {}),
+    })),
+  };
+
+  const bundle = {
+    schema: 'gakuloader-bundle/1',
+    generatedAt: provider.generatedAt,
+    official: officialFeed,
+    curated: curatedFeed,
+    withdrawn: withdrawnFeed,
+    compatibility: compatibilityFeed,
+    tagged: taggedForBundle,
+    discovered,
+    curatedHydrated: {
+      repositories: curatedHydratedRepos,
+    },
+  };
+
+  const bundleErrors = validateBundleSnapshot(bundle, 'bundle.json');
+  if (bundleErrors.length > 0) {
+    throw new Error(bundleErrors.join('\n'));
+  }
+
+  if (logger && typeof logger.log === 'function') {
+    logger.log(
+      `Crawled ${repoMap.size} repos -> ${repositories.length} valid, ${skipped.length} skipped, ` +
+      `${discoveredRepos.length} discovered, ${Object.keys(curatedHydratedRepos).length} curated hydrated`
+    );
+  }
+
+  return { tagged, changes, bundle, skipped };
 }
 
 function parseArgs(argv) {
@@ -1067,6 +1572,7 @@ function parseArgs(argv) {
     outDir: process.cwd(),
     previousTagged: null,
     withdrawn: null,
+    registryDir: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -1080,6 +1586,8 @@ function parseArgs(argv) {
       opts.previousTagged = argv[++i];
     } else if (arg === '--withdrawn') {
       opts.withdrawn = argv[++i];
+    } else if (arg === '--registry-dir') {
+      opts.registryDir = argv[++i];
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
@@ -1087,14 +1595,20 @@ function parseArgs(argv) {
   return opts;
 }
 
+function readOptionalJsonFile(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   let provider;
+  let fixtureData = null;
   if (opts.offline) {
     if (!opts.fixtures) {
       throw new Error('--offline requires --fixtures <path-to-json>');
     }
-    const fixtureData = JSON.parse(fs.readFileSync(path.resolve(opts.fixtures), 'utf8'));
+    fixtureData = JSON.parse(fs.readFileSync(path.resolve(opts.fixtures), 'utf8'));
     provider = createOfflineProvider(fixtureData);
   } else {
     provider = createGitHubProvider(process.env.GITHUB_TOKEN || '');
@@ -1105,24 +1619,36 @@ async function main() {
     previousTagged = JSON.parse(fs.readFileSync(path.resolve(opts.previousTagged), 'utf8'));
   }
 
+  const shouldLoadRegistryDir = Boolean(opts.registryDir) || !opts.offline;
+  const registryDir = opts.registryDir ? path.resolve(opts.registryDir) : REPO_ROOT;
+
+  const official = fixtureData?.official ?? (shouldLoadRegistryDir ? readOptionalJsonFile(path.join(registryDir, 'official.json')) : null);
+  const curated = fixtureData?.curated ?? (shouldLoadRegistryDir ? readOptionalJsonFile(path.join(registryDir, 'curated.json')) : null);
+  const withdrawn = fixtureData?.withdrawn ?? (shouldLoadRegistryDir ? readOptionalJsonFile(path.join(registryDir, 'withdrawn.json')) : null);
+  const compatibility = fixtureData?.compatibility ?? (shouldLoadRegistryDir ? readOptionalJsonFile(path.join(registryDir, 'compatibility.json')) : null);
+
   let withdrawnEntries = [];
-  const withdrawnPath = opts.withdrawn ? path.resolve(opts.withdrawn) : null;
-  if (withdrawnPath && fs.existsSync(withdrawnPath)) {
-    const withdrawnData = JSON.parse(fs.readFileSync(withdrawnPath, 'utf8'));
+  if (opts.withdrawn) {
+    const withdrawnData = readOptionalJsonFile(path.resolve(opts.withdrawn));
     withdrawnEntries = Array.isArray(withdrawnData?.entries) ? withdrawnData.entries : [];
-  } else if (!opts.offline) {
-    const defaultWithdrawnPath = path.resolve(process.cwd(), 'withdrawn.json');
-    if (fs.existsSync(defaultWithdrawnPath)) {
-      const withdrawnData = JSON.parse(fs.readFileSync(defaultWithdrawnPath, 'utf8'));
-      withdrawnEntries = Array.isArray(withdrawnData?.entries) ? withdrawnData.entries : [];
-    }
+  } else if (Array.isArray(withdrawn?.entries)) {
+    withdrawnEntries = withdrawn.entries;
   }
 
-  const { tagged, changes, skipped } = await runCrawl({ provider, previousTagged, withdrawnEntries });
+  const { tagged, changes, bundle, skipped } = await runCrawl({
+    provider,
+    previousTagged,
+    withdrawnEntries,
+    official,
+    curated,
+    withdrawn,
+    compatibility,
+  });
   const outDir = path.resolve(opts.outDir);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'tagged.json'), JSON.stringify(tagged, null, 2) + '\n', 'utf8');
   fs.writeFileSync(path.join(outDir, 'changes.json'), JSON.stringify(changes, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(path.join(outDir, 'bundle.json'), JSON.stringify(bundle, null, 2) + '\n', 'utf8');
 
   if (skipped.length > 0) {
     for (const s of skipped) {

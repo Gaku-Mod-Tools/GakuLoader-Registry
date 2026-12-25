@@ -784,6 +784,67 @@ export function validateRegistryCrossChecks(official, curated, withdrawn) {
   return errors;
 }
 
+function validateChannelSummaryList(channels, errors, ctx) {
+  if (!Array.isArray(channels)) {
+    errors.push(`${ctx}: channels must be an array`);
+    return;
+  }
+  const seenChannels = new Set();
+  for (let cIdx = 0; cIdx < channels.length; cIdx++) {
+    const ch = channels[cIdx];
+    const chCtx = `${ctx}.channels[${cIdx}]`;
+    if (!isPlainObject(ch)) {
+      errors.push(`${chCtx}: must be an object`);
+      continue;
+    }
+    if (!isNonEmptyString(ch.id) || !CHANNEL_ID_RE.test(ch.id)) {
+      errors.push(`${chCtx}: id "${ch.id}" must match ${CHANNEL_ID_RE}`);
+    } else if (seenChannels.has(ch.id.toLowerCase())) {
+      errors.push(`${chCtx}: duplicate channel id "${ch.id}"`);
+    } else {
+      seenChannels.add(ch.id.toLowerCase());
+    }
+    if (ch.branch !== undefined && ch.branch !== null && !isNonEmptyString(ch.branch)) {
+      errors.push(`${chCtx}: branch must be null or a non-empty string`);
+    }
+    if (!VALID_CHANNEL_SOURCES.has(ch.source)) {
+      errors.push(`${chCtx}: source "${ch.source}" must be explicit|branch|fallback`);
+    }
+    if (ch.label !== undefined && !isNonEmptyString(ch.label)) {
+      errors.push(`${chCtx}: label must be a non-empty string`);
+    }
+    checkLocalizedMap(ch.labels, 'labels', errors, chCtx);
+    if (ch.defaultIncludePrerelease !== undefined && typeof ch.defaultIncludePrerelease !== 'boolean') {
+      errors.push(`${chCtx}: defaultIncludePrerelease must be a boolean`);
+    }
+    if (ch.hidden !== undefined && typeof ch.hidden !== 'boolean') {
+      errors.push(`${chCtx}: hidden must be a boolean`);
+    }
+    if (ch.archived !== undefined && typeof ch.archived !== 'boolean') {
+      errors.push(`${chCtx}: archived must be a boolean`);
+    }
+    if (ch.latestStable !== undefined) {
+      validateLatestReleaseRecord(ch.latestStable, errors, `${chCtx}.latestStable`, { requireShaWhenPresent: false });
+    }
+    if (ch.latestPrerelease !== undefined) {
+      validateLatestReleaseRecord(ch.latestPrerelease, errors, `${chCtx}.latestPrerelease`, { requireShaWhenPresent: false });
+    }
+  }
+}
+
+function validateReleaseList(releases, errors, ctx) {
+  if (!Array.isArray(releases)) {
+    errors.push(`${ctx}: releases must be an array`);
+    return;
+  }
+  for (let rIdx = 0; rIdx < releases.length; rIdx++) {
+    validateLatestReleaseRecord(releases[rIdx], errors, `${ctx}.releases[${rIdx}]`, {
+      requireShaWhenPresent: false,
+      allowMissingAsset: true,
+    });
+  }
+}
+
 export function validateTaggedSnapshot(data, sourceLabel = 'tagged.json') {
   const errors = [];
   if (!isPlainObject(data)) {
@@ -843,67 +904,159 @@ export function validateTaggedSnapshot(data, sourceLabel = 'tagged.json') {
       errors.push(`${ctx}: defaultChannel "${repo.defaultChannel}" must match ${CHANNEL_ID_RE}`);
     }
     if (repo.channels !== undefined) {
-      if (!Array.isArray(repo.channels)) {
-        errors.push(`${ctx}: channels must be an array`);
-      } else {
-        const seenChannels = new Set();
-        for (let cIdx = 0; cIdx < repo.channels.length; cIdx++) {
-          const ch = repo.channels[cIdx];
-          const chCtx = `${ctx}.channels[${cIdx}]`;
-          if (!isPlainObject(ch)) {
-            errors.push(`${chCtx}: must be an object`);
-            continue;
-          }
-          if (!isNonEmptyString(ch.id) || !CHANNEL_ID_RE.test(ch.id)) {
-            errors.push(`${chCtx}: id "${ch.id}" must match ${CHANNEL_ID_RE}`);
-          } else if (seenChannels.has(ch.id.toLowerCase())) {
-            errors.push(`${chCtx}: duplicate channel id "${ch.id}"`);
-          } else {
-            seenChannels.add(ch.id.toLowerCase());
-          }
-          if (ch.branch !== undefined && ch.branch !== null && !isNonEmptyString(ch.branch)) {
-            errors.push(`${chCtx}: branch must be null or a non-empty string`);
-          }
-          if (!VALID_CHANNEL_SOURCES.has(ch.source)) {
-            errors.push(`${chCtx}: source "${ch.source}" must be explicit|branch|fallback`);
-          }
-          if (ch.label !== undefined && !isNonEmptyString(ch.label)) {
-            errors.push(`${chCtx}: label must be a non-empty string`);
-          }
-          checkLocalizedMap(ch.labels, 'labels', errors, chCtx);
-          if (ch.defaultIncludePrerelease !== undefined && typeof ch.defaultIncludePrerelease !== 'boolean') {
-            errors.push(`${chCtx}: defaultIncludePrerelease must be a boolean`);
-          }
-          if (ch.hidden !== undefined && typeof ch.hidden !== 'boolean') {
-            errors.push(`${chCtx}: hidden must be a boolean`);
-          }
-          if (ch.archived !== undefined && typeof ch.archived !== 'boolean') {
-            errors.push(`${chCtx}: archived must be a boolean`);
-          }
-          if (ch.latestStable !== undefined) {
-            validateLatestReleaseRecord(ch.latestStable, errors, `${chCtx}.latestStable`, { requireShaWhenPresent: false });
-          }
-          if (ch.latestPrerelease !== undefined) {
-            validateLatestReleaseRecord(ch.latestPrerelease, errors, `${chCtx}.latestPrerelease`, { requireShaWhenPresent: false });
-          }
-        }
-      }
+      validateChannelSummaryList(repo.channels, errors, ctx);
     }
     if (repo.releases !== undefined) {
-      if (!Array.isArray(repo.releases)) {
-        errors.push(`${ctx}: releases must be an array`);
-      } else {
-        for (let rIdx = 0; rIdx < repo.releases.length; rIdx++) {
-          validateLatestReleaseRecord(repo.releases[rIdx], errors, `${ctx}.releases[${rIdx}]`, {
-            requireShaWhenPresent: false,
-            allowMissingAsset: true,
-          });
-        }
-      }
+      validateReleaseList(repo.releases, errors, ctx);
     }
     validateLatestReleaseRecord(repo.latestRelease, errors, ctx, { requireShaWhenPresent: false });
     if (repo.latestPrerelease !== undefined) {
       validateLatestReleaseRecord(repo.latestPrerelease, errors, `${ctx}.latestPrerelease`, { requireShaWhenPresent: false });
+    }
+  }
+  return errors;
+}
+
+export function validateDiscoveredSnapshot(data, sourceLabel = 'discovered') {
+  const errors = [];
+  if (!isPlainObject(data)) {
+    return [`${sourceLabel}: must be a JSON object`];
+  }
+  if (data.schema !== 'gakuloader-discovered/1') {
+    errors.push(`${sourceLabel}: schema must be "gakuloader-discovered/1"`);
+  }
+  if (!isValidIsoTimestamp(data.generatedAt)) {
+    errors.push(`${sourceLabel}: generatedAt must be a valid ISO-8601 timestamp`);
+  }
+  if (data.sourceUrl !== undefined && !isValidHttpsUrl(data.sourceUrl)) {
+    errors.push(`${sourceLabel}: sourceUrl must be a valid https:// URL`);
+  }
+  if (!Array.isArray(data.repositories)) {
+    errors.push(`${sourceLabel}: repositories must be an array`);
+    return errors;
+  }
+  const seenRepos = new Set();
+  for (let i = 0; i < data.repositories.length; i++) {
+    const repo = data.repositories[i];
+    const ctx = `${sourceLabel}.repositories[${i}]`;
+    if (!isPlainObject(repo)) {
+      errors.push(`${ctx}: must be an object`);
+      continue;
+    }
+    if (!isNonEmptyString(repo.fullName) || !repo.fullName.includes('/')) {
+      errors.push(`${ctx}: fullName "${repo.fullName}" must be "owner/repo"`);
+    } else if (seenRepos.has(repo.fullName.toLowerCase())) {
+      errors.push(`${ctx}: duplicate repository "${repo.fullName}"`);
+    } else {
+      seenRepos.add(repo.fullName.toLowerCase());
+    }
+    if (!isValidHttpsUrl(repo.repositoryUrl)) {
+      errors.push(`${ctx}: repositoryUrl must be a valid https:// URL`);
+    }
+    if (!isNonEmptyString(repo.defaultBranch)) {
+      errors.push(`${ctx}: defaultBranch is required`);
+    }
+    if (repo.description !== null && repo.description !== undefined && typeof repo.description !== 'string') {
+      errors.push(`${ctx}: description must be null or a string`);
+    }
+    if (repo.summaryFromReadme !== null && repo.summaryFromReadme !== undefined && typeof repo.summaryFromReadme !== 'string') {
+      errors.push(`${ctx}: summaryFromReadme must be null or a string`);
+    }
+    if (!Number.isInteger(repo.stars) || repo.stars < 0) {
+      errors.push(`${ctx}: stars must be a non-negative integer`);
+    }
+    if (!isValidIsoTimestamp(repo.pushedAt)) {
+      errors.push(`${ctx}: pushedAt must be a valid ISO-8601 timestamp`);
+    }
+    checkStringArray(repo.branches, 'branches', errors, ctx);
+    if (!isNonEmptyString(repo.defaultChannel) || !CHANNEL_ID_RE.test(repo.defaultChannel)) {
+      errors.push(`${ctx}: defaultChannel "${repo.defaultChannel}" must match ${CHANNEL_ID_RE}`);
+    }
+    if (typeof repo.hasPluginManifest !== 'boolean') {
+      errors.push(`${ctx}: hasPluginManifest must be a boolean`);
+    }
+    if (typeof repo.hasPublishedRelease !== 'boolean') {
+      errors.push(`${ctx}: hasPublishedRelease must be a boolean`);
+    }
+    checkOwnerProfile(repo.owner, errors, ctx);
+    checkUpstream(repo.upstream, errors, ctx);
+    if (repo.modDirectory !== undefined) {
+      if (!isPlainObject(repo.modDirectory)) {
+        errors.push(`${ctx}: modDirectory must be an object`);
+      } else {
+        if (!isNonEmptyString(repo.modDirectory.name)) {
+          errors.push(`${ctx}.modDirectory: name must be a non-empty string`);
+        }
+        if (repo.modDirectory.description !== undefined && typeof repo.modDirectory.description !== 'string') {
+          errors.push(`${ctx}.modDirectory: description must be a string`);
+        }
+        if (repo.modDirectory.section !== undefined && typeof repo.modDirectory.section !== 'string') {
+          errors.push(`${ctx}.modDirectory: section must be a string`);
+        }
+        if (repo.modDirectory.relationHint !== undefined && typeof repo.modDirectory.relationHint !== 'string') {
+          errors.push(`${ctx}.modDirectory: relationHint must be a string`);
+        }
+        if (repo.modDirectory.updatedDate !== undefined && typeof repo.modDirectory.updatedDate !== 'string') {
+          errors.push(`${ctx}.modDirectory: updatedDate must be a string`);
+        }
+        if (repo.modDirectory.hasGakuLoaderHint !== undefined && typeof repo.modDirectory.hasGakuLoaderHint !== 'boolean') {
+          errors.push(`${ctx}.modDirectory: hasGakuLoaderHint must be a boolean`);
+        }
+      }
+    }
+    validateChannelSummaryList(repo.channels, errors, ctx);
+    validateReleaseList(repo.releases, errors, ctx);
+  }
+  return errors;
+}
+
+export function validateBundleSnapshot(data, sourceLabel = 'bundle.json') {
+  const errors = [];
+  if (!isPlainObject(data)) {
+    return [`${sourceLabel}: root must be a JSON object`];
+  }
+  if (data.schema !== 'gakuloader-bundle/1') {
+    errors.push(`${sourceLabel}: schema must be "gakuloader-bundle/1"`);
+  }
+  if (!isValidIsoTimestamp(data.generatedAt)) {
+    errors.push(`${sourceLabel}: generatedAt must be a valid ISO-8601 timestamp`);
+  }
+  if (data.official !== undefined) {
+    errors.push(...validateRegistryFeed(data.official, 'official', `${sourceLabel}.official`));
+  }
+  if (data.curated !== undefined) {
+    errors.push(...validateRegistryFeed(data.curated, 'curated', `${sourceLabel}.curated`));
+  }
+  if (data.withdrawn !== undefined) {
+    errors.push(...validateWithdrawnFeed(data.withdrawn, `${sourceLabel}.withdrawn`));
+  }
+  if (data.compatibility !== undefined) {
+    errors.push(...validateCompatibilityFeed(data.compatibility, `${sourceLabel}.compatibility`));
+  }
+  errors.push(...validateTaggedSnapshot(data.tagged, `${sourceLabel}.tagged`));
+  errors.push(...validateDiscoveredSnapshot(data.discovered, `${sourceLabel}.discovered`));
+
+  if (!isPlainObject(data.curatedHydrated) || !isPlainObject(data.curatedHydrated.repositories)) {
+    errors.push(`${sourceLabel}: curatedHydrated.repositories must be an object`);
+  } else {
+    for (const [key, entry] of Object.entries(data.curatedHydrated.repositories)) {
+      const ctx = `${sourceLabel}.curatedHydrated.repositories[${JSON.stringify(key)}]`;
+      if (!isNonEmptyString(key) || !key.includes('/') || key !== key.toLowerCase()) {
+        errors.push(`${ctx}: key must be a lowercased "owner/repo" string`);
+      }
+      if (!isPlainObject(entry)) {
+        errors.push(`${ctx}: must be an object`);
+        continue;
+      }
+      checkStringArray(entry.branches, 'branches', errors, ctx);
+      if (!isNonEmptyString(entry.defaultChannel) || !CHANNEL_ID_RE.test(entry.defaultChannel)) {
+        errors.push(`${ctx}: defaultChannel "${entry.defaultChannel}" must match ${CHANNEL_ID_RE}`);
+      }
+      if (typeof entry.hasPublishedRelease !== 'boolean') {
+        errors.push(`${ctx}: hasPublishedRelease must be a boolean`);
+      }
+      validateChannelSummaryList(entry.channels, errors, ctx);
+      validateReleaseList(entry.releases, errors, ctx);
     }
   }
   return errors;
@@ -968,6 +1121,7 @@ export function parseCliArgs(argv) {
     distDir: null,
     tagged: null,
     changes: null,
+    bundle: null,
     manifests: [],
   };
   for (let i = 0; i < argv.length; i++) {
@@ -980,6 +1134,8 @@ export function parseCliArgs(argv) {
       opts.tagged = argv[++i];
     } else if (arg === '--changes') {
       opts.changes = argv[++i];
+    } else if (arg === '--bundle') {
+      opts.bundle = argv[++i];
     } else if (arg === '--manifest') {
       opts.manifests.push(argv[++i]);
     } else if (arg === '--manifests') {
@@ -1008,7 +1164,7 @@ function main() {
   const checked = [];
 
   const hasExplicitTargets = Boolean(
-    opts.dir || opts.distDir || opts.tagged || opts.changes || opts.manifests.length > 0
+    opts.dir || opts.distDir || opts.tagged || opts.changes || opts.bundle || opts.manifests.length > 0
   );
 
   if (!hasExplicitTargets || opts.dir) {
@@ -1048,6 +1204,7 @@ function main() {
 
   const taggedPath = opts.tagged ?? (opts.distDir ? path.join(path.resolve(opts.distDir), 'tagged.json') : null);
   const changesPath = opts.changes ?? (opts.distDir ? path.join(path.resolve(opts.distDir), 'changes.json') : null);
+  const bundlePath = opts.bundle ?? (opts.distDir ? path.join(path.resolve(opts.distDir), 'bundle.json') : null);
 
   if (taggedPath) {
     const tagged = readJsonFile(taggedPath, errors);
@@ -1061,6 +1218,13 @@ function main() {
     if (changes !== null) {
       errors.push(...validateChangesSnapshot(changes, changesPath));
       checked.push(changesPath);
+    }
+  }
+  if (bundlePath && (opts.bundle || fs.existsSync(bundlePath))) {
+    const bundle = readJsonFile(bundlePath, errors);
+    if (bundle !== null) {
+      errors.push(...validateBundleSnapshot(bundle, bundlePath));
+      checked.push(bundlePath);
     }
   }
 

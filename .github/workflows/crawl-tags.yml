@@ -51,9 +51,15 @@ jobs:
           git -C dist-worktree init -b dist
           cp dist-out/tagged.json dist-worktree/tagged.json
           cp dist-out/changes.json dist-worktree/changes.json
+          if [ -f dist-out/bundle.json ]; then
+            cp dist-out/bundle.json dist-worktree/bundle.json
+          fi
           git -C dist-worktree config user.name "github-actions[bot]"
           git -C dist-worktree config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C dist-worktree add tagged.json changes.json
+          if [ -f dist-worktree/bundle.json ]; then
+            git -C dist-worktree add bundle.json
+          fi
           git -C dist-worktree commit -m "chore(dist): update GitHub topic snapshot"
           git -C dist-worktree remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git -C dist-worktree push --force origin dist
