@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
+  isSafeRelativePath,
+  isValidHttpsUrl,
   isValidSemVer,
   validateBundleSnapshot,
   validateChangesSnapshot,
@@ -43,9 +45,28 @@ const EXCLUDED_MOD_DIRECTORY_REPOS = new Set([
 
 const NEGATIVE_GAKULOADER_RE = /(?:不依赖|does\s+not\s+depend\s+on|independent\s+of|without)\s*`?gakuloader`?/i;
 const GITHUB_REPO_URL_RE = /^https:\/\/github\.com\/([^/\s#?]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i;
+const GITEE_REPO_URL_RE = /^https:\/\/gitee\.com\/([^/\s#?]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i;
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_DISCOVERED_REPOS = 60;
 const MAX_README_SUMMARY_LEN = 240;
+const MAX_ICON_BYTES = 64 * 1024;
+const ICON_FETCH_TIMEOUT_MS = 10_000;
+const ALLOWED_ICON_MIMES = new Set([
+  'image/svg+xml',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/x-icon',
+]);
+const EXT_TO_ICON_MIME = {
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+};
+const DANGEROUS_SVG_RE = /<script|<foreignObject|\son[a-z]+\s*=|javascript\s*:/i;
 
 const EPHEMERAL_BRANCH_PREFIXES = [
   'pr/',
@@ -756,6 +777,71 @@ export function extractGitHubFullName(url) {
   return `${match[1]}/${match[2]}`;
 }
 
+function extractRepoFullName(url) {
+  const gh = extractGitHubFullName(url);
+  if (gh) return gh;
+  if (typeof url !== 'string') return null;
+  const giteeMatch = GITEE_REPO_URL_RE.exec(url.trim());
+  if (giteeMatch) return `${giteeMatch[1]}/${giteeMatch[2]}`;
+  return null;
+}
+
+export function resolveIconRawUrl(iconPathOrUrl, repoFullName, defaultBranch = 'main', repoUrlHint = '') {
+  if (typeof iconPathOrUrl !== 'string') return null;
+  const trimmed = iconPathOrUrl.trim();
+  if (!trimmed) return null;
+  if (/^https:\/\//i.test(trimmed)) {
+    return isValidHttpsUrl(trimmed) ? trimmed : null;
+  }
+  if (!repoFullName || !isSafeRelativePath(trimmed)) return null;
+  const effBranch = typeof defaultBranch === 'string' && defaultBranch.trim() ? defaultBranch.trim() : 'main';
+  let host = '';
+  try {
+    host = repoUrlHint ? new URL(repoUrlHint).hostname.toLowerCase() : '';
+  } catch {
+    host = '';
+  }
+  if (host === 'gitee.com') {
+    return `https://gitee.com/${repoFullName}/raw/${effBranch}/${trimmed}`;
+  }
+  return `https://raw.githubusercontent.com/${repoFullName}/${effBranch}/${trimmed}`;
+}
+
+export function encodeSafeIconDataUrl(url, buf, contentType) {
+  if (!isValidHttpsUrl(url) || !buf) return null;
+  const buffer = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+  if (buffer.length === 0 || buffer.length > MAX_ICON_BYTES) return null;
+
+  const rawMime = typeof contentType === 'string'
+    ? contentType.split(';')[0].trim().toLowerCase()
+    : '';
+  let extMime = '';
+  try {
+    const ext = path.posix.extname(new URL(url).pathname).toLowerCase();
+    extMime = EXT_TO_ICON_MIME[ext] ?? '';
+  } catch {
+    return null;
+  }
+
+  let mime = '';
+  if (ALLOWED_ICON_MIMES.has(rawMime)) {
+    mime = rawMime;
+  } else if (!rawMime || rawMime === 'application/octet-stream' || rawMime === 'text/plain') {
+    mime = extMime;
+  } else {
+    return null;
+  }
+
+  if (!ALLOWED_ICON_MIMES.has(mime)) return null;
+
+  if (mime === 'image/svg+xml') {
+    const text = buffer.toString('utf8');
+    if (DANGEROUS_SVG_RE.test(text)) return null;
+  }
+
+  return `data:${mime};base64,${buffer.toString('base64')}`;
+}
+
 function stripInlineMarkdown(text) {
   if (typeof text !== 'string') return '';
   return text
@@ -973,6 +1059,17 @@ function createOfflineProvider(fixtureData) {
     async fetchText(url) {
       return fixtureData.textAssets?.[url] ?? null;
     },
+    async fetchBinary(url) {
+      const raw = fixtureData.binaryAssets?.[url];
+      if (raw === undefined || raw === null) return null;
+      if (Buffer.isBuffer(raw)) return raw;
+      if (raw instanceof Uint8Array) return Buffer.from(raw);
+      if (typeof raw === 'string') {
+        if (raw.trimStart().startsWith('<')) return Buffer.from(raw, 'utf8');
+        return Buffer.from(raw, 'base64');
+      }
+      return null;
+    },
     async fetchOwnerProfile(login) {
       return fixtureData.owners?.[login] ?? null;
     },
@@ -1066,6 +1163,27 @@ function createGitHubProvider(token) {
       const res = await fetch(url, { headers });
       if (!res.ok) return null;
       return res.text();
+    },
+    async fetchBinary(url) {
+      if (!isValidHttpsUrl(url)) return null;
+      try {
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'GakuLoader-Registry-Crawler/1.0' },
+          signal: AbortSignal.timeout(ICON_FETCH_TIMEOUT_MS),
+        });
+        if (!res.ok) return null;
+        const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (ct && !ALLOWED_ICON_MIMES.has(ct) && ct !== 'application/octet-stream' && ct !== 'text/plain') {
+          return null;
+        }
+        const contentLength = Number(res.headers.get('content-length') || '');
+        if (Number.isFinite(contentLength) && contentLength > MAX_ICON_BYTES) {
+          return null;
+        }
+        return Buffer.from(await res.arrayBuffer());
+      } catch {
+        return null;
+      }
     },
     async fetchOwnerProfile(login) {
       if (!login) return null;
@@ -1347,6 +1465,7 @@ export async function runCrawl({
 
   // Pre-crawl Mod-Directory GakuLoader candidates
   const discoveredByCanonical = new Map();
+  const discoveredIconCandidates = [];
   let modDirectoryReadme = null;
   if (typeof provider.fetchModDirectoryReadme === 'function') {
     try {
@@ -1414,6 +1533,23 @@ export async function runCrawl({
       } catch {
         hasPluginManifest = false;
       }
+    }
+
+    if (effectiveManifest.icon) {
+      discoveredIconCandidates.push({
+        icon: effectiveManifest.icon,
+        repoFullName: canonicalFullName,
+        defaultBranch: canonicalRepo.default_branch,
+        repoUrlHint: canonicalRepo.html_url || '',
+      });
+    }
+    if (effectiveManifest.iconDark) {
+      discoveredIconCandidates.push({
+        icon: effectiveManifest.iconDark,
+        repoFullName: canonicalFullName,
+        defaultBranch: canonicalRepo.default_branch,
+        repoUrlHint: canonicalRepo.html_url || '',
+      });
     }
 
     let summaryFromReadme = null;
@@ -1536,6 +1672,50 @@ export async function runCrawl({
     })),
   };
 
+  const iconUrls = new Set();
+  const addIconCandidate = (iconValue, repoFullName, defaultBranch, repoUrlHint) => {
+    const resolved = resolveIconRawUrl(iconValue, repoFullName, defaultBranch, repoUrlHint);
+    if (resolved) iconUrls.add(resolved);
+  };
+
+  for (const pkg of [
+    ...(Array.isArray(officialFeed?.packages) ? officialFeed.packages : []),
+    ...(Array.isArray(curatedFeed?.packages) ? curatedFeed.packages : []),
+  ]) {
+    const repoFullName = extractRepoFullName(pkg?.repository);
+    const defaultBranch = pkg?.defaultBranch || 'main';
+    const repoUrlHint = pkg?.repository || '';
+    addIconCandidate(pkg?.icon, repoFullName, defaultBranch, repoUrlHint);
+    addIconCandidate(pkg?.iconDark, repoFullName, defaultBranch, repoUrlHint);
+  }
+  for (const repo of tagged.repositories) {
+    const repoUrlHint = repo.repositoryUrl || repo.manifest?.links?.repository || '';
+    const repoFullName = repo.fullName || extractRepoFullName(repoUrlHint);
+    const defaultBranch = repo.defaultBranch || repo.manifest?.defaultBranch || 'main';
+    addIconCandidate(repo.manifest?.icon, repoFullName, defaultBranch, repoUrlHint);
+    addIconCandidate(repo.manifest?.iconDark, repoFullName, defaultBranch, repoUrlHint);
+  }
+  for (const cand of discoveredIconCandidates) {
+    addIconCandidate(cand.icon, cand.repoFullName, cand.defaultBranch, cand.repoUrlHint);
+  }
+
+  const icons = {};
+  if (typeof provider.fetchBinary === 'function' && iconUrls.size > 0) {
+    const sortedUrls = [...iconUrls].sort((a, b) => a.localeCompare(b, 'en'));
+    for (const url of sortedUrls) {
+      try {
+        const buf = await provider.fetchBinary(url);
+        if (!buf) continue;
+        const dataUrl = encodeSafeIconDataUrl(url, buf);
+        if (dataUrl) {
+          icons[url] = dataUrl;
+        }
+      } catch {
+        // Non-fatal: skip failed/rejected icons silently.
+      }
+    }
+  }
+
   const bundle = {
     schema: 'gakuloader-bundle/1',
     generatedAt: provider.generatedAt,
@@ -1548,6 +1728,7 @@ export async function runCrawl({
     curatedHydrated: {
       repositories: curatedHydratedRepos,
     },
+    icons,
   };
 
   const bundleErrors = validateBundleSnapshot(bundle, 'bundle.json');
@@ -1558,7 +1739,8 @@ export async function runCrawl({
   if (logger && typeof logger.log === 'function') {
     logger.log(
       `Crawled ${repoMap.size} repos -> ${repositories.length} valid, ${skipped.length} skipped, ` +
-      `${discoveredRepos.length} discovered, ${Object.keys(curatedHydratedRepos).length} curated hydrated`
+      `${discoveredRepos.length} discovered, ${Object.keys(curatedHydratedRepos).length} curated hydrated, ` +
+      `${Object.keys(icons).length} icons`
     );
   }
 

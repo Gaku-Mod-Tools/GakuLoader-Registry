@@ -20,6 +20,7 @@ const CHANNEL_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$/;
 const SAFE_TAG_PATTERN_RE = /^[a-zA-Z0-9*?._/+-]+$/;
 const VALID_CHANNEL_SOURCES = new Set(['explicit', 'branch', 'fallback']);
 const VALID_ASSET_KINDS = new Set(['zip', 'dll']);
+const ICON_DATA_URL_RE = /^data:image\/(?:svg\+xml|png|jpeg|webp|x-icon);base64,[A-Za-z0-9+/=]+$/;
 
 export function isPlainObject(val) {
   return val !== null && typeof val === 'object' && !Array.isArray(val);
@@ -1057,6 +1058,22 @@ export function validateBundleSnapshot(data, sourceLabel = 'bundle.json') {
       }
       validateChannelSummaryList(entry.channels, errors, ctx);
       validateReleaseList(entry.releases, errors, ctx);
+    }
+  }
+
+  if (data.icons !== undefined) {
+    if (!isPlainObject(data.icons)) {
+      errors.push(`${sourceLabel}: icons must be an object`);
+    } else {
+      for (const [iconUrl, dataUrl] of Object.entries(data.icons)) {
+        const ctx = `${sourceLabel}.icons[${JSON.stringify(iconUrl)}]`;
+        if (!isValidHttpsUrl(iconUrl)) {
+          errors.push(`${ctx}: key must be a valid https:// URL`);
+        }
+        if (typeof dataUrl !== 'string' || !ICON_DATA_URL_RE.test(dataUrl)) {
+          errors.push(`${ctx}: value must be a valid base64 image data URL`);
+        }
+      }
     }
   }
   return errors;

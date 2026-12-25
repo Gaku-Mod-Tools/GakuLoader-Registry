@@ -10,6 +10,7 @@ import {
   classifyReleasesIntoChannels,
   compareReleaseRecords,
   computeChangesSnapshot,
+  encodeSafeIconDataUrl,
   extractReadmeSummary,
   isEphemeralBranch,
   isPrereleaseTagHeuristic,
@@ -1640,6 +1641,275 @@ test('bundle.json: Mod-Directory parsing, renamed repo dedup, non-SemVer sort, e
     const badErrors = validateBundleSnapshot(badBundle);
     assert.ok(badErrors.some((e) => e.includes('schema')));
     assert.ok(badErrors.some((e) => e.includes('lowercased')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('encodeSafeIconDataUrl enforces size, MIME allowlist, and SVG sanitization', () => {
+  const safeSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>', 'utf8');
+  const svgUrl = encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/icon.svg', safeSvg, 'image/svg+xml; charset=utf-8');
+  assert.equal(svgUrl, `data:image/svg+xml;base64,${safeSvg.toString('base64')}`);
+
+  const svgFromExt = encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/icon.svg', safeSvg);
+  assert.equal(svgFromExt, `data:image/svg+xml;base64,${safeSvg.toString('base64')}`);
+
+  const svgTextPlain = encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/icon.svg', safeSvg, 'text/plain; charset=utf-8');
+  assert.equal(svgTextPlain, `data:image/svg+xml;base64,${safeSvg.toString('base64')}`);
+
+  // Valid PNG (minimal 1x1 header bytes)
+  const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  const pngUrl = encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/icon.png', pngBuf, 'image/png');
+  assert.equal(pngUrl, `data:image/png;base64,${pngBuf.toString('base64')}`);
+
+  // Dangerous SVGs rejected
+  const unsafeSvgs = [
+    '<svg><script>alert(1)</script></svg>',
+    '<svg><SCRIPT>alert(1)</SCRIPT></svg>',
+    '<svg onclick="alert(1)"></svg>',
+    '<svg\nonload=alert(1)></svg>',
+    '<svg><a href="javascript:alert(1)">x</a></svg>',
+    '<svg><a href="JAVASCRIPT :void(0)">x</a></svg>',
+    '<svg><foreignObject><div>hi</div></foreignObject></svg>',
+    '<svg><foreignobject></foreignobject></svg>',
+  ];
+  for (const bad of unsafeSvgs) {
+    assert.equal(
+      encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/bad.svg', Buffer.from(bad, 'utf8'), 'image/svg+xml'),
+      null,
+      `Expected SVG rejection for: ${bad}`
+    );
+  }
+
+  // Oversized (>64 KB) and empty buffers rejected; exact 64 KB accepted
+  const exact64k = Buffer.alloc(64 * 1024, 0x41);
+  assert.ok(encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/exact.png', exact64k, 'image/png'));
+  const over64k = Buffer.alloc(64 * 1024 + 1, 0x41);
+  assert.equal(encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/big.png', over64k, 'image/png'), null);
+  assert.equal(encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/empty.png', Buffer.alloc(0), 'image/png'), null);
+
+  // Unsupported MIME types and non-HTTPS URLs rejected
+  assert.equal(encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/anim.gif', pngBuf, 'image/gif'), null);
+  assert.equal(encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/icon.png', pngBuf, 'text/html'), null);
+  assert.equal(encodeSafeIconDataUrl('https://raw.githubusercontent.com/a/b/main/icon.bmp', pngBuf), null);
+  assert.equal(encodeSafeIconDataUrl('http://raw.githubusercontent.com/a/b/main/icon.png', pngBuf, 'image/png'), null);
+});
+
+test('offline bundle.json inlines deduplicated icons, skips unsafe/missing icons, and validates icons schema', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gaku-icons-test-'));
+  try {
+    const regDir = path.join(tmpDir, 'reg');
+    fs.mkdirSync(regDir, { recursive: true });
+
+    const sharedIconRawUrl = 'https://raw.githubusercontent.com/crested-ezios/GakuMotion/main/assets/icon.svg';
+    const pngIconUrl = 'https://example.com/shared-icon.png';
+    const unsafeSvgUrl = 'https://raw.githubusercontent.com/example/unsafe/main/assets/bad.svg';
+    const missingIconUrl = 'https://raw.githubusercontent.com/example/missing/main/assets/missing.png';
+    const giteeIconUrl = 'https://gitee.com/Abstergo_Ezios/gkms-localify-dmm/raw/main/assets/icon.png';
+
+    const safeSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16"/></svg>';
+    const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
+    const giteePngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x02]);
+
+    const officialFeed = {
+      schema: 'gakuloader-registry/1',
+      feed: 'official',
+      updatedAt: '2026-12-25T00:00:00Z',
+      packages: [
+        {
+          id: 'gaku.shared',
+          kind: 'system-plugin',
+          systemPlugin: true,
+          name: 'GakuShared',
+          summary: 'Shares png icon',
+          authors: ['tester'],
+          license: 'MIT',
+          icon: pngIconUrl,
+          iconDark: missingIconUrl,
+          repository: 'https://github.com/example/shared',
+          manifestUrl: 'https://raw.githubusercontent.com/example/shared/main/gakuloader-plugin.json',
+          compatibility: { abiVersion: 1 },
+          release: { provider: 'github-releases', assetPattern: 'GakuShared-*.zip' },
+          install: { layout: 'plugins-root', entryDll: 'GakuShared.dll' },
+          latest: null,
+        },
+      ],
+    };
+    const curatedFeed = {
+      schema: 'gakuloader-registry/1',
+      feed: 'curated',
+      updatedAt: '2026-12-25T00:00:00Z',
+      packages: [
+        {
+          id: 'gakumotion',
+          kind: 'plugin',
+          systemPlugin: false,
+          name: 'GakuMotion',
+          summary: 'Motion plugin',
+          authors: ['crested-ezios'],
+          license: 'MIT',
+          icon: 'assets/icon.svg',
+          iconDark: pngIconUrl,
+          repository: 'https://github.com/crested-ezios/GakuMotion',
+          defaultBranch: 'main',
+          manifestUrl: 'https://raw.githubusercontent.com/crested-ezios/GakuMotion/main/gakuloader-plugin.json',
+          compatibility: { abiVersion: 1 },
+          release: { provider: 'github-releases', assetPattern: 'GakuMotion-*.zip' },
+          install: { layout: 'plugins-root', entryDll: 'GakuMotion.dll' },
+          latest: null,
+        },
+        {
+          id: 'gakumas.localify',
+          kind: 'plugin',
+          systemPlugin: false,
+          name: 'gkms-localify-dmm',
+          summary: 'Gitee plugin',
+          authors: ['chinosk'],
+          license: 'GPL-3.0-only',
+          icon: 'assets/icon.png',
+          repository: 'https://gitee.com/Abstergo_Ezios/gkms-localify-dmm',
+          defaultBranch: 'main',
+          manifestUrl: 'https://gitee.com/Abstergo_Ezios/gkms-localify-dmm/raw/main/gakuloader-plugin.json',
+          compatibility: { abiVersion: 1 },
+          release: { provider: 'gitee-releases', assetPattern: 'GakuLocalify-*.zip' },
+          install: { layout: 'plugins-root', entryDll: 'GakuLocalify.dll' },
+          latest: null,
+        },
+      ],
+    };
+    const withdrawnFeed = {
+      schema: 'gakuloader-registry/1',
+      feed: 'withdrawn',
+      updatedAt: '2026-12-25T00:00:00Z',
+      entries: [],
+    };
+    const compatibilityFeed = {
+      schema: 'gakuloader-compatibility/1',
+      updatedAt: '2026-12-25T00:00:00Z',
+      entries: [],
+    };
+    fs.writeFileSync(path.join(regDir, 'official.json'), JSON.stringify(officialFeed), 'utf8');
+    fs.writeFileSync(path.join(regDir, 'curated.json'), JSON.stringify(curatedFeed), 'utf8');
+    fs.writeFileSync(path.join(regDir, 'withdrawn.json'), JSON.stringify(withdrawnFeed), 'utf8');
+    fs.writeFileSync(path.join(regDir, 'compatibility.json'), JSON.stringify(compatibilityFeed), 'utf8');
+
+    const fixturePath = path.join(tmpDir, 'fixture.json');
+    const fixture = {
+      generatedAt: '2026-12-25T09:00:00Z',
+      modDirectoryReadme: [
+        '### 插件',
+        '| 项目 | 定位与关系 | 详情 | 最新更新时间 |',
+        '| :--- | :--- | :--- | :--- |',
+        '| [GakuStage](https://github.com/54yq/GakuStage) | 基于 GakuLoader 的舞台插件。（依赖 `GakuLoader`） | — | 2026-12-23 |',
+      ].join('\n'),
+      reposByTopic: {
+        'gakuloader-plugin': [
+          {
+            full_name: 'crested-ezios/GakuMotion',
+            html_url: 'https://github.com/crested-ezios/GakuMotion',
+            default_branch: 'main',
+            topics: ['gakuloader-plugin'],
+            stargazers_count: 50,
+            pushed_at: '2026-12-24T00:00:00Z',
+          },
+          {
+            full_name: 'example/unsafe',
+            html_url: 'https://github.com/example/unsafe',
+            default_branch: 'main',
+            topics: ['gakuloader-plugin'],
+            stargazers_count: 1,
+            pushed_at: '2026-12-24T00:00:00Z',
+          },
+        ],
+      },
+      repoMeta: {
+        '54yq/GakuStage': {
+          full_name: '54yq/GakuStage',
+          html_url: 'https://github.com/54yq/GakuStage',
+          default_branch: 'main',
+          description: 'Stage plugin',
+          stargazers_count: 40,
+          pushed_at: '2026-12-23T00:00:00Z',
+          owner: { login: '54yq', html_url: 'https://github.com/54yq' },
+        },
+      },
+      manifests: {
+        'crested-ezios/GakuMotion': makeValidPluginManifest({
+          id: 'gakumotion',
+          name: 'GakuMotion',
+          icon: 'assets/icon.svg',
+          iconDark: pngIconUrl,
+          links: { repository: 'https://github.com/crested-ezios/GakuMotion' },
+        }),
+        'example/unsafe': makeValidPluginManifest({
+          id: 'example.unsafe',
+          name: 'Unsafe',
+          icon: 'assets/bad.svg',
+          links: { repository: 'https://github.com/example/unsafe' },
+        }),
+        '54yq/GakuStage': makeValidPluginManifest({
+          id: 'gakustage',
+          name: 'GakuStage',
+          icon: 'assets/stage.svg',
+          links: { repository: 'https://github.com/54yq/GakuStage' },
+        }),
+      },
+      releases: {},
+      binaryAssets: {
+        [sharedIconRawUrl]: safeSvg,
+        [pngIconUrl]: pngBuf.toString('base64'),
+        [unsafeSvgUrl]: '<svg><script>alert(1)</script></svg>',
+        [giteeIconUrl]: giteePngBuf.toString('base64'),
+        'https://raw.githubusercontent.com/54yq/GakuStage/main/assets/stage.svg': safeSvg,
+      },
+    };
+    fs.writeFileSync(fixturePath, JSON.stringify(fixture, null, 2), 'utf8');
+
+    const outDir = path.join(tmpDir, 'dist-out');
+    const crawlRes = spawnSync(
+      process.execPath,
+      [
+        path.join(REPO_ROOT, 'scripts/crawl-github-tags.mjs'),
+        '--offline',
+        '--fixtures',
+        fixturePath,
+        '--registry-dir',
+        regDir,
+        '--out-dir',
+        outDir,
+      ],
+      { encoding: 'utf8' }
+    );
+    assert.equal(crawlRes.status, 0, crawlRes.stderr || crawlRes.stdout);
+
+    const bundle = JSON.parse(fs.readFileSync(path.join(outDir, 'bundle.json'), 'utf8'));
+    assert.deepEqual(validateBundleSnapshot(bundle), []);
+
+    const keys = Object.keys(bundle.icons);
+    assert.deepEqual(keys, [
+      pngIconUrl,
+      giteeIconUrl,
+      'https://raw.githubusercontent.com/54yq/GakuStage/main/assets/stage.svg',
+      sharedIconRawUrl,
+    ].sort((a, b) => a.localeCompare(b, 'en')));
+    assert.equal(bundle.icons[sharedIconRawUrl], `data:image/svg+xml;base64,${Buffer.from(safeSvg, 'utf8').toString('base64')}`);
+    assert.equal(bundle.icons[pngIconUrl], `data:image/png;base64,${pngBuf.toString('base64')}`);
+    assert.equal(bundle.icons[giteeIconUrl], `data:image/png;base64,${giteePngBuf.toString('base64')}`);
+    assert.equal(bundle.icons[unsafeSvgUrl], undefined);
+    assert.equal(bundle.icons[missingIconUrl], undefined);
+
+    // Schema rejects invalid bundle.icons keys and values
+    const badIconsType = structuredClone(bundle);
+    badIconsType.icons = [];
+    assert.ok(validateBundleSnapshot(badIconsType).some((e) => e.includes('icons must be an object')));
+
+    const badIconKey = structuredClone(bundle);
+    badIconKey.icons = { 'http://example.com/icon.png': bundle.icons[pngIconUrl] };
+    assert.ok(validateBundleSnapshot(badIconKey).some((e) => e.includes('https://')));
+
+    const badIconValue = structuredClone(bundle);
+    badIconValue.icons = { [pngIconUrl]: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' };
+    assert.ok(validateBundleSnapshot(badIconValue).some((e) => e.includes('base64 image data URL')));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
