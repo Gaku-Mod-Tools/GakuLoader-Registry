@@ -14,6 +14,7 @@ import {
   isPrereleaseTagHeuristic,
   isWithdrawnRelease,
   normalizeTagToSemVer,
+  orderCandidateBranchesForCommit,
   parseSha256Sums,
   runCrawl,
   selectReleaseAsset,
@@ -586,6 +587,8 @@ test('multi-branch helpers: ephemeral branches, prerelease heuristics, withdrawn
   }
 
   assert.equal(isWithdrawnRelease({ name: '[已撤回] v0.2.0-rc.4', tag_name: 'v0.2.0-rc.4' }), true);
+  assert.equal(isWithdrawnRelease({ name: '[已撤回 / Withdrawn] GakuMotion v0.2.0-rc.4', tag_name: 'v0.2.0-rc.4' }), true);
+  assert.equal(isWithdrawnRelease({ name: '[Withdrawn: broken] v0.2.0', tag_name: 'v0.2.0' }), true);
   assert.equal(isWithdrawnRelease({ name: '[WITHDRAWN] Broken build', tag_name: 'v0.2.0' }), true);
   assert.equal(isWithdrawnRelease({ name: '[Yanked] Old build', tag_name: 'v0.1.0' }), true);
   assert.equal(isWithdrawnRelease({ name: 'Normal release', tag_name: 'v0.2.0' }), false);
@@ -970,4 +973,228 @@ test('GakuMotion, GakuStage, GakuActors, and GakuLTM multi-branch & heuristic as
   assert.equal(repoEntry.latestRelease.sha256, sidecarHash);
   assert.equal(repoEntry.channels[0].source, 'explicit');
   assert.equal(repoEntry.channels[0].label, 'Main');
+});
+
+test('regression: bilingual withdrawn title with DLL and SHA compare fallback to non-HEAD branch', async () => {
+  const betaSha = '8cc8ad004f4d217e0aa69141d6106e80811b2dfc';
+
+  // Verify candidate ordering: tag-prefix match first, other non-integration second, integration last.
+  assert.deepEqual(
+    orderCandidateBranchesForCommit(['main', 'dev', 'staging', '2.0', 'beta', '1.0'], 'main', 'beta-20261224-8cc8ad0'),
+    ['beta', '1.0', '2.0', 'dev', 'staging']
+  );
+
+  // Offline CLI exercise with fixtureData.commitCompare and withdrawn bilingual title + DLL present.
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gaku-reg-regression-'));
+  try {
+    const fixturePath = path.join(tmpDir, 'fixture.json');
+    const fixture = {
+      generatedAt: '2026-12-25T05:00:00Z',
+      reposByTopic: {
+        'gakuloader-plugin': [
+          {
+            full_name: 'crested-ezios/GakuMotion',
+            html_url: 'https://github.com/crested-ezios/GakuMotion',
+            default_branch: 'main',
+            topics: ['gakuloader-plugin'],
+            stargazers_count: 100,
+            pushed_at: '2026-12-24T12:00:00Z',
+          },
+        ],
+      },
+      manifests: {
+        'crested-ezios/GakuMotion': makeValidPluginManifest({
+          id: 'gakumotion',
+          name: 'GakuMotion',
+          links: { repository: 'https://github.com/crested-ezios/GakuMotion' },
+          release: {
+            provider: 'github-releases',
+            assetPattern: 'GakuMotion-*-win-x64.zip',
+          },
+          install: {
+            layout: 'plugins-root',
+            entryDll: 'GakuMotion.dll',
+            auxiliaryDlls: [],
+            preservePaths: [],
+          },
+        }),
+      },
+      branches: {
+        'crested-ezios/GakuMotion': ['main', 'dev', 'beta'],
+      },
+      commitBranches: {
+        'crested-ezios/GakuMotion': {
+          [betaSha]: [],
+        },
+      },
+      commitCompare: {
+        'crested-ezios/GakuMotion': {
+          [`beta...${betaSha}`]: { status: 'behind' },
+          [`dev...${betaSha}`]: { status: 'behind' },
+        },
+      },
+      releases: {
+        'crested-ezios/GakuMotion': [
+          {
+            tag_name: 'v0.2.0',
+            name: 'GakuMotion v0.2.0',
+            prerelease: false,
+            draft: false,
+            target_commitish: 'main',
+            published_at: '2026-12-20T00:00:00Z',
+            assets: [
+              {
+                name: 'GakuMotion-v0.2.0-win-x64.zip',
+                browser_download_url: 'https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0/GakuMotion-v0.2.0-win-x64.zip',
+                size: 10000,
+              },
+            ],
+          },
+          {
+            tag_name: 'v0.2.0-rc.4',
+            name: '[已撤回 / Withdrawn] GakuMotion v0.2.0-rc.4',
+            prerelease: true,
+            draft: false,
+            target_commitish: 'main',
+            published_at: '2026-12-19T00:00:00Z',
+            assets: [
+              {
+                name: 'GakuMotion.dll',
+                browser_download_url: 'https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.4/GakuMotion.dll',
+                size: 5000,
+              },
+              {
+                name: 'SHA256SUMS.txt',
+                browser_download_url: 'https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.4/SHA256SUMS.txt',
+                size: 90,
+              },
+            ],
+          },
+          {
+            tag_name: 'beta-20261224-8cc8ad0',
+            name: 'GakuMotion beta-20261224-8cc8ad0',
+            prerelease: true,
+            draft: false,
+            target_commitish: betaSha,
+            published_at: '2026-12-24T10:00:00Z',
+            assets: [
+              {
+                name: 'GakuMotion-beta-20261224-8cc8ad0-win-x64.zip',
+                browser_download_url: 'https://github.com/crested-ezios/GakuMotion/releases/download/beta-20261224-8cc8ad0/GakuMotion-beta-20261224-8cc8ad0-win-x64.zip',
+                size: 12000,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    fs.writeFileSync(fixturePath, JSON.stringify(fixture, null, 2), 'utf8');
+
+    const outDir = path.join(tmpDir, 'dist-out');
+    const crawlRes = spawnSync(
+      process.execPath,
+      [
+        path.join(REPO_ROOT, 'scripts/crawl-github-tags.mjs'),
+        '--offline',
+        '--fixtures',
+        fixturePath,
+        '--out-dir',
+        outDir,
+      ],
+      { encoding: 'utf8' }
+    );
+    assert.equal(crawlRes.status, 0, crawlRes.stderr || crawlRes.stdout);
+
+    const tagged = JSON.parse(fs.readFileSync(path.join(outDir, 'tagged.json'), 'utf8'));
+    assert.deepEqual(validateTaggedSnapshot(tagged), []);
+
+    const gm = tagged.repositories[0];
+    const rc4 = gm.releases.find((r) => r.tag === 'v0.2.0-rc.4');
+    assert.ok(rc4);
+    assert.equal(rc4.withdrawn, true);
+    assert.equal(rc4.downloadUrl, undefined);
+    assert.equal(rc4.assetName, undefined);
+    assert.equal(rc4.assetKind, undefined);
+    assert.equal(rc4.heuristicAsset, undefined);
+
+    const betaRel = gm.releases.find((r) => r.tag === 'beta-20261224-8cc8ad0');
+    assert.ok(betaRel);
+    assert.equal(betaRel.channel, 'beta');
+
+    assert.deepEqual(gm.channels.map((c) => c.id), ['main', 'beta']);
+    const mainCh = gm.channels.find((c) => c.id === 'main');
+    const betaCh = gm.channels.find((c) => c.id === 'beta');
+    assert.equal(mainCh.latestStable.tag, 'v0.2.0');
+    assert.equal(mainCh.latestPrerelease, null);
+    assert.equal(betaCh.latestStable, null);
+    assert.equal(betaCh.latestPrerelease.tag, 'beta-20261224-8cc8ad0');
+    assert.equal(gm.latestRelease.tag, 'v0.2.0');
+    assert.equal(gm.latestPrerelease.tag, 'beta-20261224-8cc8ad0');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // Verify per-repo compare budget (max 8 calls) and SHA caching.
+  const compareCalls = [];
+  const sha1 = '1'.repeat(40);
+  const sha2 = '2'.repeat(40);
+  await runCrawl({
+    logger: null,
+    provider: {
+      generatedAt: '2026-12-25T05:00:00Z',
+      async searchByTopic(topic) {
+        if (topic !== 'gakuloader-plugin') return [];
+        return [{
+          full_name: 'example/budget',
+          html_url: 'https://github.com/example/budget',
+          default_branch: 'main',
+          topics: ['gakuloader-plugin'],
+        }];
+      },
+      async fetchManifestRaw() {
+        return JSON.stringify(makeValidPluginManifest({
+          id: 'example.budget',
+          links: { repository: 'https://github.com/example/budget' },
+        }));
+      },
+      async fetchBranches() {
+        return ['main', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10'];
+      },
+      async fetchBranchForCommit() {
+        return [];
+      },
+      async fetchBranchContainingCommit(_repo, sha, candidates, _tag, budget) {
+        for (const b of candidates) {
+          if (budget.remaining <= 0) break;
+          budget.remaining -= 1;
+          compareCalls.push(`${b}...${sha}`);
+        }
+        return null;
+      },
+      async fetchReleases() {
+        return [
+          {
+            tag_name: 'v1.0.0',
+            target_commitish: sha1,
+            published_at: '2026-12-20T00:00:00Z',
+            assets: [],
+          },
+          {
+            tag_name: 'v1.0.1',
+            target_commitish: sha1, // duplicate SHA should be cached
+            published_at: '2026-12-21T00:00:00Z',
+            assets: [],
+          },
+          {
+            tag_name: 'v1.0.2',
+            target_commitish: sha2,
+            published_at: '2026-12-22T00:00:00Z',
+            assets: [],
+          },
+        ];
+      },
+    },
+  });
+  assert.equal(compareCalls.length, 8);
+  assert.ok(compareCalls.every((c) => c.endsWith(sha1)));
 });

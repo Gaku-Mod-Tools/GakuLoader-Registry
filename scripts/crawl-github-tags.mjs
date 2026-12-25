@@ -32,13 +32,15 @@ const EPHEMERAL_BRANCH_PREFIXES = [
 ];
 
 const PRERELEASE_TAG_RE = /(?:^|[-_.+])(rc|beta|alpha|wip|test|pre|preview|nightly|canary)(?:[-_.0-9]|$)/i;
-const WITHDRAWN_TITLE_RE = /\[(?:已撤回|withdrawn|yanked)\]/i;
+const WITHDRAWN_TITLE_RE = /\[[^\]]*(?:已撤回|withdrawn|yanked)[^\]]*\]/i;
 const COMMIT_SHA_RE = /^[0-9a-f]{40}$/i;
+const INTEGRATION_BRANCH_NAMES = new Set(['dev', 'develop', 'staging']);
 const SEMVER_PARSE_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 const HEURISTIC_EXCLUDE_ZIP_RE = /(?:source|src|desktop|all-in-one)/i;
 const SOURCE_ARCHIVE_URL_RE = /\/(?:archive\/refs|repository\/archive)\//i;
 const EXCLUDED_DIRECT_DLL_NAMES = new Set(['openxr_loader.dll', 'webview2loader.dll']);
 const MAX_SHA_LOOKUPS_PER_REPO = 5;
+const MAX_COMPARE_LOOKUPS_PER_REPO = 8;
 const MAX_RELEASES_PER_CHANNEL = 5;
 const MAX_TOTAL_RELEASES = 20;
 
@@ -461,7 +463,7 @@ export function classifyReleasesIntoChannels({
     const effectivePrerelease = Boolean(rel.prerelease) || isPrereleaseTagHeuristic(rel.tag_name);
     const withdrawn = isWithdrawnRelease(rel, withdrawnEntries, manifest?.id);
     const withdrawnReason = withdrawn ? getWithdrawnReason(rel, withdrawnEntries, manifest?.id) : undefined;
-    const selected = selectReleaseAsset(rel, manifest, channelConfig);
+    const selected = withdrawn ? null : selectReleaseAsset(rel, manifest, channelConfig);
 
     if (!selected && !withdrawn) continue;
 
@@ -661,7 +663,59 @@ export function computeChangesSnapshot(previousTagged, currentTagged) {
   };
 }
 
+export function orderCandidateBranchesForCommit(nonEphemeralBranches, defaultBranch, tagName) {
+  const candidates = normalizeBranchNames(nonEphemeralBranches).filter((b) => b !== defaultBranch);
+  const lowerTag = typeof tagName === 'string' ? tagName.trim().toLowerCase() : '';
+
+  const tier = (branch) => {
+    const lowerBranch = branch.toLowerCase();
+    if (
+      lowerTag &&
+      lowerTag.startsWith(lowerBranch) &&
+      ['-', '/', '.'].includes(lowerTag[lowerBranch.length])
+    ) {
+      return 0;
+    }
+    if (INTEGRATION_BRANCH_NAMES.has(lowerBranch)) {
+      return 2;
+    }
+    return 1;
+  };
+
+  return [...candidates].sort((a, b) => {
+    const ta = tier(a);
+    const tb = tier(b);
+    if (ta !== tb) return ta - tb;
+    if (ta === 0 && a.length !== b.length) return b.length - a.length;
+    return a.localeCompare(b, 'en');
+  });
+}
+
+async function fetchBranchContainingCommitWithBudget(compareCommit, repo, sha, candidateBranches, tagName, budget) {
+  const ordered = orderCandidateBranchesForCommit(candidateBranches, null, tagName);
+  for (const branch of ordered) {
+    if (budget && budget.remaining <= 0) break;
+    if (budget) budget.remaining -= 1;
+    let data = null;
+    try {
+      data = await compareCommit(repo, branch, sha);
+    } catch {
+      data = null;
+    }
+    if (data?.status === 'behind' || data?.status === 'identical') {
+      return branch;
+    }
+  }
+  return null;
+}
+
 function createOfflineProvider(fixtureData) {
+  const compareCommit = async (repo, branch, sha) => {
+    const map = fixtureData.commitCompare?.[repo.full_name];
+    if (!map) return null;
+    return map[`${branch}...${sha}`] ?? map[`${branch}...${sha.toLowerCase()}`] ?? null;
+  };
+
   return {
     generatedAt: fixtureData.generatedAt ?? new Date().toISOString(),
     async searchByTopic(topic) {
@@ -682,6 +736,9 @@ function createOfflineProvider(fixtureData) {
       const map = fixtureData.commitBranches?.[repo.full_name];
       if (!map) return null;
       return map[sha] ?? map[sha.toLowerCase()] ?? null;
+    },
+    async fetchBranchContainingCommit(repo, sha, candidateBranches, tagName, budget) {
+      return fetchBranchContainingCommitWithBudget(compareCommit, repo, sha, candidateBranches, tagName, budget);
     },
     async fetchText(url) {
       return fixtureData.textAssets?.[url] ?? null;
@@ -711,6 +768,11 @@ function createGitHubProvider(token) {
     }
     return res.json();
   }
+
+  const compareCommit = async (repo, branch, sha) => {
+    const url = `https://api.github.com/repos/${repo.full_name}/compare/${encodeURIComponent(branch)}...${encodeURIComponent(sha)}`;
+    return fetchJson(url);
+  };
 
   return {
     generatedAt: new Date().toISOString(),
@@ -755,6 +817,9 @@ function createGitHubProvider(token) {
       const url = `https://api.github.com/repos/${repo.full_name}/commits/${encodeURIComponent(sha)}/branches-where-head`;
       const data = await fetchJson(url);
       return Array.isArray(data) ? data.map((b) => b?.name).filter(Boolean) : [];
+    },
+    async fetchBranchContainingCommit(repo, sha, candidateBranches, tagName, budget) {
+      return fetchBranchContainingCommitWithBudget(compareCommit, repo, sha, candidateBranches, tagName, budget);
     },
     async fetchText(url) {
       const parsed = new URL(url);
@@ -851,6 +916,7 @@ export async function runCrawl({
     const explicitRules = Array.isArray(manifest?.release?.channels) ? manifest.release.channels : [];
     const commitBranches = {};
     let shaLookups = 0;
+    const compareBudget = { remaining: MAX_COMPARE_LOOKUPS_PER_REPO };
     if (typeof provider.fetchBranchForCommit === 'function') {
       for (const rel of releases) {
         if (!rel || rel.draft) continue;
@@ -866,12 +932,33 @@ export async function runCrawl({
         shaLookups += 1;
         try {
           const hit = await provider.fetchBranchForCommit(repo, target);
-          if (hit) {
-            commitBranches[shaKey] = hit;
-            commitBranches[target] = hit;
-          } else {
-            commitBranches[shaKey] = [];
+          let resolved = normalizeBranchNames(hit).filter((b) => !isEphemeralBranch(b));
+          if (
+            resolved.length === 0 &&
+            nonEphemeralBranches.length > 0 &&
+            compareBudget.remaining > 0 &&
+            typeof provider.fetchBranchContainingCommit === 'function'
+          ) {
+            const candidateBranches = orderCandidateBranchesForCommit(
+              nonEphemeralBranches,
+              defaultBranch,
+              rel.tag_name
+            );
+            if (candidateBranches.length > 0) {
+              const containingBranch = await provider.fetchBranchContainingCommit(
+                repo,
+                target,
+                candidateBranches,
+                rel.tag_name,
+                compareBudget
+              );
+              if (containingBranch) {
+                resolved = [containingBranch];
+              }
+            }
           }
+          commitBranches[shaKey] = resolved;
+          commitBranches[target] = resolved;
         } catch {
           commitBranches[shaKey] = [];
         }
