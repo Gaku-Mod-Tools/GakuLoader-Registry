@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import {
+  MAX_RELEASE_ARCHIVE_BYTES,
+  MAX_ZIP_ENTRY_BYTES,
   classifyReleasesIntoChannels,
   compareReleaseRecords,
   computeChangesSnapshot,
   encodeSafeIconDataUrl,
   extractReadmeSummary,
+  extractZipEntriesForHashing,
   isEphemeralBranch,
   isPrereleaseTagHeuristic,
   isWithdrawnRelease,
@@ -23,6 +28,7 @@ import {
   selectReleaseAsset,
 } from './crawl-github-tags.mjs';
 import {
+  VALID_PERMISSIONS,
   validateBundleSnapshot,
   validateChangesSnapshot,
   validateCompatibilityFeed,
@@ -1910,6 +1916,503 @@ test('offline bundle.json inlines deduplicated icons, skips unsafe/missing icons
     const badIconValue = structuredClone(bundle);
     badIconValue.icons = { [pngIconUrl]: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' };
     assert.ok(validateBundleSnapshot(badIconValue).some((e) => e.includes('base64 image data URL')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+function makeTestZip(entries) {
+  const localParts = [];
+  const cdParts = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const dataBuf = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data);
+    const method = entry.method ?? 0;
+    const compressedBuf = method === 8 ? zlib.deflateRawSync(dataBuf) : dataBuf;
+    const reportedUncompressed = entry.uncompressedSizeOverride ?? dataBuf.length;
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0, 6);
+    localHeader.writeUInt16LE(method, 8);
+    localHeader.writeUInt32LE(0, 14);
+    localHeader.writeUInt32LE(compressedBuf.length, 18);
+    localHeader.writeUInt32LE(reportedUncompressed, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+    localParts.push(localHeader, nameBuf, compressedBuf);
+
+    const cdHeader = Buffer.alloc(46);
+    cdHeader.writeUInt32LE(0x02014b50, 0);
+    cdHeader.writeUInt16LE(20, 4);
+    cdHeader.writeUInt16LE(20, 6);
+    cdHeader.writeUInt16LE(0, 8);
+    cdHeader.writeUInt16LE(method, 10);
+    cdHeader.writeUInt32LE(0, 16);
+    cdHeader.writeUInt32LE(compressedBuf.length, 20);
+    cdHeader.writeUInt32LE(reportedUncompressed, 24);
+    cdHeader.writeUInt16LE(nameBuf.length, 28);
+    cdHeader.writeUInt16LE(0, 30);
+    cdHeader.writeUInt16LE(0, 32);
+    cdHeader.writeUInt16LE(0, 34);
+    cdHeader.writeUInt16LE(0, 36);
+    cdHeader.writeUInt32LE(0, 38);
+    cdHeader.writeUInt32LE(offset, 42);
+    cdParts.push(cdHeader, nameBuf);
+
+    offset += localHeader.length + nameBuf.length + compressedBuf.length;
+  }
+
+  const cdBuf = Buffer.concat(cdParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, cdBuf, eocd]);
+}
+
+test('manifest.permissions validation allows controlled unique allowlist and rejects invalid entries', () => {
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest({ permissions: [] })), []);
+  assert.deepEqual(
+    validatePluginManifest(makeValidPluginManifest({ permissions: [...VALID_PERMISSIONS] })),
+    []
+  );
+  assert.deepEqual(
+    validatePluginManifest(makeValidPluginManifest({ permissions: ['network', 'game-hooks', 'rendering'] })),
+    []
+  );
+
+  const badPermissions = [
+    ['non-array', 'network'],
+    ['unknown permission', ['network', 'admin']],
+    ['duplicate permission', ['network', 'network']],
+    ['non-string item', ['network', 123]],
+  ];
+  for (const [label, permissions] of badPermissions) {
+    const errs = validatePluginManifest(makeValidPluginManifest({ permissions }), label);
+    assert.ok(errs.some((e) => e.includes('permissions')), `Expected permissions error for: ${label}`);
+  }
+});
+
+test('withdrawn.json expiresAt, forceDisable, and minSafeVersion validation', () => {
+  const validWithdrawn = {
+    schema: 'gakuloader-registry/1',
+    feed: 'withdrawn',
+    updatedAt: '2026-12-25T10:00:00Z',
+    expiresAt: '2027-01-25T10:00:00Z',
+    entries: [
+      {
+        id: 'bad.plugin',
+        severity: 'critical',
+        reason: 'Remote crash vulnerability',
+        withdrawnAt: '2026-12-25T09:00:00Z',
+        affectedVersions: '<1.2.0',
+        forceDisable: true,
+        minSafeVersion: '1.2.0',
+      },
+      {
+        id: 'old.plugin',
+        severity: 'deprecated',
+        reason: 'Deprecated',
+        withdrawnAt: '2026-12-25T09:00:00Z',
+        forceDisable: false,
+      },
+    ],
+  };
+  assert.deepEqual(validateWithdrawnFeed(validWithdrawn), []);
+
+  const invalidWithdrawn = {
+    schema: 'gakuloader-registry/1',
+    feed: 'withdrawn',
+    updatedAt: '2026-12-25T10:00:00Z',
+    expiresAt: 'not-a-timestamp',
+    entries: [
+      {
+        id: 'bad.plugin',
+        severity: 'critical',
+        reason: 'Broken',
+        withdrawnAt: '2026-12-25T09:00:00Z',
+        forceDisable: 'yes',
+        minSafeVersion: '>=1.2.0',
+      },
+    ],
+  };
+  const errs = validateWithdrawnFeed(invalidWithdrawn);
+  assert.ok(errs.some((e) => e.includes('expiresAt')));
+  assert.ok(errs.some((e) => e.includes('forceDisable')));
+  assert.ok(errs.some((e) => e.includes('minSafeVersion')));
+});
+
+test('extractZipEntriesForHashing supports STORE, DEFLATE, historical manifest, fallback matching, and bomb guard', () => {
+  const dllBytes = Buffer.from('MZ-SAMPLE-PLUGIN-BINARY-CONTENT-STORE');
+  const expectedDllHash = crypto.createHash('sha256').update(dllBytes).digest('hex');
+  const historicalManifest = {
+    schema: 'gakuloader-plugin/1',
+    id: 'sample.plugin',
+    compatibility: {
+      minLoaderVersion: '>=1.0.0',
+      abiVersion: 1,
+    },
+    install: {
+      layout: 'plugins-root',
+      entryDll: 'SamplePlugin.dll',
+    },
+  };
+
+  // STORE entry + root gakuloader-plugin.json
+  const storeZip = makeTestZip([
+    { name: 'gakuloader-plugin.json', data: JSON.stringify(historicalManifest), method: 0 },
+    { name: 'SamplePlugin.dll', data: dllBytes, method: 0 },
+  ]);
+  const storeResult = extractZipEntriesForHashing(storeZip, { entryDll: 'sampleplugin.dll' });
+  assert.equal(storeResult.dll.name, 'SamplePlugin.dll');
+  assert.equal(storeResult.dll.sha256, expectedDllHash);
+  assert.equal(storeResult.manifest.compatibility.minLoaderVersion, '>=1.0.0');
+  assert.equal(storeResult.manifest.compatibility.abiVersion, 1);
+
+  // DEFLATE nested entry + compressed manifest
+  const deflateDllBytes = Buffer.from('MZ-DEFLATE-SAMPLE-PLUGIN-BINARY-CONTENT'.repeat(10));
+  const expectedDeflateHash = crypto.createHash('sha256').update(deflateDllBytes).digest('hex');
+  const deflateZip = makeTestZip([
+    { name: 'gakuloader-plugin.json', data: JSON.stringify(historicalManifest), method: 8 },
+    { name: 'plugins/SamplePlugin.dll', data: deflateDllBytes, method: 8 },
+  ]);
+  const deflateResult = extractZipEntriesForHashing(deflateZip, { entryDll: 'SamplePlugin.dll' });
+  assert.equal(deflateResult.dll.name, 'SamplePlugin.dll');
+  assert.equal(deflateResult.dll.path, 'plugins/SamplePlugin.dll');
+  assert.equal(deflateResult.dll.sha256, expectedDeflateHash);
+  assert.equal(deflateResult.manifest.compatibility.abiVersion, 1);
+
+  // Fallback without entryDll picks single non-loader DLL
+  const singleZip = makeTestZip([
+    { name: 'WebView2Loader.dll', data: Buffer.from('loader'), method: 0 },
+    { name: 'OnlyPlugin.dll', data: dllBytes, method: 8 },
+  ]);
+  const singleResult = extractZipEntriesForHashing(singleZip);
+  assert.equal(singleResult.dll.name, 'OnlyPlugin.dll');
+  assert.equal(singleResult.dll.sha256, expectedDllHash);
+
+  // Fallback with multiple DLLs picks repo-name-matching DLL
+  const multiZip = makeTestZip([
+    { name: 'Helper.dll', data: Buffer.from('helper'), method: 0 },
+    { name: 'GakuStage.dll', data: dllBytes, method: 0 },
+  ]);
+  const multiResult = extractZipEntriesForHashing(multiZip, { repoName: 'gakustage' });
+  assert.equal(multiResult.dll.name, 'GakuStage.dll');
+  assert.equal(multiResult.dll.sha256, expectedDllHash);
+
+  // Zip bomb guard: central directory claiming > 32 MB is rejected
+  const claimedHugeZip = makeTestZip([
+    {
+      name: 'Bomb.dll',
+      data: Buffer.from('tiny'),
+      method: 8,
+      uncompressedSizeOverride: MAX_ZIP_ENTRY_BYTES + 1,
+    },
+  ]);
+  assert.equal(extractZipEntriesForHashing(claimedHugeZip, { entryDll: 'Bomb.dll' }).dll, null);
+
+  // Corrupted/oversized actual DEFLATE output (> 32 MB) even when CD lies is aborted safely
+  const realHugeZip = makeTestZip([
+    {
+      name: 'RealBomb.dll',
+      data: Buffer.alloc(MAX_ZIP_ENTRY_BYTES + 64, 0x41),
+      method: 8,
+      uncompressedSizeOverride: 16,
+    },
+  ]);
+  assert.equal(extractZipEntriesForHashing(realHugeZip, { entryDll: 'RealBomb.dll' }).dll, null);
+});
+
+test('offline bundle.json emits sorted dllHashes, historical compatibility, direct DLL hash, skips >30MB, and validates negative cases', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gaku-dllhash-test-'));
+  try {
+    const regDir = path.join(tmpDir, 'reg');
+    fs.mkdirSync(regDir, { recursive: true });
+
+    const zipDllBytes = Buffer.from('MZ-ZIP-PLUGIN-V1.0.0');
+    const zipDllHash = crypto.createHash('sha256').update(zipDllBytes).digest('hex');
+    const directDllBytes = Buffer.from('MZ-DIRECT-PLUGIN-V1.0.0');
+    const directDllHash = crypto.createHash('sha256').update(directDllBytes).digest('hex');
+
+    const v1Zip = makeTestZip([
+      {
+        name: 'gakuloader-plugin.json',
+        data: JSON.stringify({
+          schema: 'gakuloader-plugin/1',
+          id: 'zip.plugin',
+          compatibility: { minLoaderVersion: '>=1.0.0', abiVersion: 1 },
+          install: { layout: 'plugins-root', entryDll: 'ZipPlugin.dll' },
+        }),
+        method: 8,
+      },
+      { name: 'ZipPlugin.dll', data: zipDllBytes, method: 8 },
+    ]);
+
+    const officialFeed = {
+      schema: 'gakuloader-registry/1',
+      feed: 'official',
+      updatedAt: '2026-12-25T10:00:00Z',
+      packages: [],
+    };
+    const curatedFeed = {
+      schema: 'gakuloader-registry/1',
+      feed: 'curated',
+      updatedAt: '2026-12-25T10:00:00Z',
+      packages: [],
+    };
+    const withdrawnFeed = {
+      schema: 'gakuloader-registry/1',
+      feed: 'withdrawn',
+      updatedAt: '2026-12-25T10:00:00Z',
+      expiresAt: '2027-01-25T10:00:00Z',
+      entries: [
+        {
+          id: 'zip.plugin',
+          severity: 'high',
+          reason: 'Bad v0.9.0 build',
+          withdrawnAt: '2026-12-24T00:00:00Z',
+          affectedVersions: '=0.9.0',
+          forceDisable: true,
+          minSafeVersion: '1.0.0',
+        },
+      ],
+    };
+    const compatibilityFeed = {
+      schema: 'gakuloader-compatibility/1',
+      updatedAt: '2026-12-25T10:00:00Z',
+      entries: [],
+    };
+    fs.writeFileSync(path.join(regDir, 'official.json'), JSON.stringify(officialFeed), 'utf8');
+    fs.writeFileSync(path.join(regDir, 'curated.json'), JSON.stringify(curatedFeed), 'utf8');
+    fs.writeFileSync(path.join(regDir, 'withdrawn.json'), JSON.stringify(withdrawnFeed), 'utf8');
+    fs.writeFileSync(path.join(regDir, 'compatibility.json'), JSON.stringify(compatibilityFeed), 'utf8');
+
+    const v1ZipUrl = 'https://github.com/example/zip-plugin/releases/download/v1.0.0/ZipPlugin-v1.0.0.zip';
+    const hugeZipUrl = 'https://github.com/example/zip-plugin/releases/download/v2.0.0/ZipPlugin-v2.0.0.zip';
+    const withdrawnUrl = 'https://github.com/example/zip-plugin/releases/download/v0.9.0/ZipPlugin-v0.9.0.zip';
+    const directUrl = 'https://github.com/example/dll-plugin/releases/download/v1.0.0/DllPlugin.dll';
+
+    const fixturePath = path.join(tmpDir, 'fixture.json');
+    const fixture = {
+      generatedAt: '2026-12-25T12:00:00Z',
+      reposByTopic: {
+        'gakuloader-plugin': [
+          {
+            full_name: 'example/zip-plugin',
+            html_url: 'https://github.com/example/zip-plugin',
+            default_branch: 'main',
+            topics: ['gakuloader-plugin'],
+            stargazers_count: 10,
+            pushed_at: '2026-12-25T00:00:00Z',
+          },
+          {
+            full_name: 'example/dll-plugin',
+            html_url: 'https://github.com/example/dll-plugin',
+            default_branch: 'main',
+            topics: ['gakuloader-plugin'],
+            stargazers_count: 5,
+            pushed_at: '2026-12-25T00:00:00Z',
+          },
+        ],
+      },
+      manifests: {
+        'example/zip-plugin': makeValidPluginManifest({
+          id: 'zip.plugin',
+          name: 'Zip Plugin',
+          permissions: ['network', 'rendering'],
+          compatibility: { minLoaderVersion: '>=1.2.0', abiVersion: 2 },
+          links: { repository: 'https://github.com/example/zip-plugin' },
+          release: { provider: 'github-releases', assetPattern: 'ZipPlugin-*.zip' },
+          install: { layout: 'plugins-root', entryDll: 'ZipPlugin.dll' },
+        }),
+        'example/dll-plugin': makeValidPluginManifest({
+          id: 'dll.plugin',
+          name: 'DLL Plugin',
+          compatibility: { minLoaderVersion: '>=1.1.0', abiVersion: 1 },
+          links: { repository: 'https://github.com/example/dll-plugin' },
+          release: { provider: 'github-releases', assetPattern: 'DllPlugin.dll' },
+          install: { layout: 'plugins-root', entryDll: 'DllPlugin.dll' },
+        }),
+      },
+      releases: {
+        'example/zip-plugin': [
+          {
+            tag_name: 'v2.0.0',
+            target_commitish: 'main',
+            published_at: '2026-12-25T10:00:00Z',
+            assets: [
+              {
+                name: 'ZipPlugin-v2.0.0.zip',
+                browser_download_url: hugeZipUrl,
+                size: MAX_RELEASE_ARCHIVE_BYTES + 1,
+              },
+            ],
+          },
+          {
+            tag_name: 'v1.0.0',
+            target_commitish: 'main',
+            published_at: '2026-12-20T10:00:00Z',
+            assets: [
+              {
+                name: 'ZipPlugin-v1.0.0.zip',
+                browser_download_url: v1ZipUrl,
+                size: v1Zip.length,
+              },
+            ],
+          },
+          {
+            tag_name: 'v0.9.0',
+            target_commitish: 'main',
+            published_at: '2026-12-10T10:00:00Z',
+            assets: [
+              {
+                name: 'ZipPlugin-v0.9.0.zip',
+                browser_download_url: withdrawnUrl,
+                size: v1Zip.length,
+              },
+            ],
+          },
+        ],
+        'example/dll-plugin': [
+          {
+            tag_name: 'v1.0.0',
+            target_commitish: 'main',
+            published_at: '2026-12-22T10:00:00Z',
+            assets: [
+              {
+                name: 'DllPlugin.dll',
+                browser_download_url: directUrl,
+                size: directDllBytes.length,
+              },
+            ],
+          },
+        ],
+      },
+      binaryAssets: {
+        [v1ZipUrl]: v1Zip.toString('base64'),
+        [hugeZipUrl]: v1Zip.toString('base64'),
+        [withdrawnUrl]: v1Zip.toString('base64'),
+        [directUrl]: directDllBytes.toString('base64'),
+      },
+    };
+    fs.writeFileSync(fixturePath, JSON.stringify(fixture, null, 2), 'utf8');
+
+    const outDir = path.join(tmpDir, 'dist-out');
+    const crawlRes = spawnSync(
+      process.execPath,
+      [
+        path.join(REPO_ROOT, 'scripts/crawl-github-tags.mjs'),
+        '--offline',
+        '--fixtures',
+        fixturePath,
+        '--registry-dir',
+        regDir,
+        '--out-dir',
+        outDir,
+      ],
+      { encoding: 'utf8' }
+    );
+    assert.equal(crawlRes.status, 0, crawlRes.stderr || crawlRes.stdout);
+
+    const bundle = JSON.parse(fs.readFileSync(path.join(outDir, 'bundle.json'), 'utf8'));
+    assert.deepEqual(validateBundleSnapshot(bundle), []);
+
+    // Verify per-release compatibility & oversize skip
+    const zipRepo = bundle.tagged.repositories.find((r) => r.fullName === 'example/zip-plugin');
+    const v2Rel = zipRepo.releases.find((r) => r.tag === 'v2.0.0');
+    const v1Rel = zipRepo.releases.find((r) => r.tag === 'v1.0.0');
+    const v09Rel = zipRepo.releases.find((r) => r.tag === 'v0.9.0');
+    assert.equal(v2Rel.minLoaderVersion, '>=1.2.0');
+    assert.equal(v2Rel.abiVersion, 2);
+    assert.equal(v2Rel.entryDllSha256, undefined);
+    assert.equal(v1Rel.minLoaderVersion, '>=1.0.0');
+    assert.equal(v1Rel.abiVersion, 1);
+    assert.equal(v1Rel.entryDllSha256, zipDllHash);
+    assert.equal(v1Rel.entryDllName, 'ZipPlugin.dll');
+    assert.equal(v09Rel.withdrawn, true);
+
+    // Verify dllHashes sorted deterministically and excludes withdrawn & >30MB skipped releases
+    const expectedKeys = [zipDllHash, directDllHash].sort((a, b) => a.localeCompare(b, 'en'));
+    assert.deepEqual(Object.keys(bundle.dllHashes), expectedKeys);
+    assert.deepEqual(bundle.dllHashes[zipDllHash], {
+      id: 'zip.plugin',
+      repoFullName: 'example/zip-plugin',
+      channel: 'main',
+      tag: 'v1.0.0',
+      version: '1.0.0',
+      assetName: 'ZipPlugin-v1.0.0.zip',
+      dllName: 'ZipPlugin.dll',
+    });
+    assert.deepEqual(bundle.dllHashes[directDllHash], {
+      id: 'dll.plugin',
+      repoFullName: 'example/dll-plugin',
+      channel: 'main',
+      tag: 'v1.0.0',
+      version: '1.0.0',
+      assetName: 'DllPlugin.dll',
+      dllName: 'DllPlugin.dll',
+    });
+
+    // Negative cases for bundle.dllHashes & release compatibility/hash fields
+    const badType = structuredClone(bundle);
+    badType.dllHashes = [];
+    assert.ok(validateBundleSnapshot(badType).some((e) => e.includes('dllHashes must be an object')));
+
+    const badUpperKey = structuredClone(bundle);
+    badUpperKey.dllHashes = { ['A'.repeat(64)]: bundle.dllHashes[zipDllHash] };
+    assert.ok(validateBundleSnapshot(badUpperKey).some((e) => e.includes('lowercase 64-char hex')));
+
+    const badEntry = structuredClone(bundle);
+    badEntry.dllHashes = {
+      ['b'.repeat(64)]: {
+        id: 'INVALID ID',
+        repoFullName: 'no-slash',
+        channel: 'bad channel',
+        tag: '',
+        version: '',
+        assetName: '../bad.zip',
+        dllName: 'sub/bad.dll',
+      },
+    };
+    const entryErrs = validateBundleSnapshot(badEntry);
+    assert.ok(entryErrs.some((e) => e.includes('id "INVALID ID" is invalid')));
+    assert.ok(entryErrs.some((e) => e.includes('repoFullName')));
+    assert.ok(entryErrs.some((e) => e.includes('channel')));
+    assert.ok(entryErrs.some((e) => e.includes('tag')));
+    assert.ok(entryErrs.some((e) => e.includes('version')));
+    assert.ok(entryErrs.some((e) => e.includes('assetName')));
+    assert.ok(entryErrs.some((e) => e.includes('dllName')));
+
+    const badReleaseMeta = structuredClone(bundle);
+    const badRel = badReleaseMeta.tagged.repositories[0].releases[0];
+    badRel.minLoaderVersion = 'not-a-range';
+    badRel.abiVersion = 0;
+    badRel.entryDllSha256 = 'short';
+    badRel.entryDllName = 'not-a-dll.exe';
+    const relErrs = validateBundleSnapshot(badReleaseMeta);
+    assert.ok(relErrs.some((e) => e.includes('minLoaderVersion')));
+    assert.ok(relErrs.some((e) => e.includes('abiVersion')));
+    assert.ok(relErrs.some((e) => e.includes('entryDllSha256')));
+    assert.ok(relErrs.some((e) => e.includes('entryDllName')));
+
+    const badWithdrawnBundle = structuredClone(bundle);
+    badWithdrawnBundle.withdrawn.expiresAt = 'invalid-date';
+    badWithdrawnBundle.withdrawn.entries[0].forceDisable = 'nope';
+    badWithdrawnBundle.withdrawn.entries[0].minSafeVersion = '>=1.0.0';
+    const wErrs = validateBundleSnapshot(badWithdrawnBundle);
+    assert.ok(wErrs.some((e) => e.includes('expiresAt')));
+    assert.ok(wErrs.some((e) => e.includes('forceDisable')));
+    assert.ok(wErrs.some((e) => e.includes('minSafeVersion')));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

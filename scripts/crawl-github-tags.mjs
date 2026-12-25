@@ -3,10 +3,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import zlib from 'node:zlib';
 import {
+  isSafePureDllFilename,
   isSafeRelativePath,
   isValidHttpsUrl,
   isValidSemVer,
+  isValidSemVerRange,
   validateBundleSnapshot,
   validateChangesSnapshot,
   validatePluginManifest,
@@ -51,6 +54,10 @@ const MAX_DISCOVERED_REPOS = 60;
 const MAX_README_SUMMARY_LEN = 240;
 const MAX_ICON_BYTES = 64 * 1024;
 const ICON_FETCH_TIMEOUT_MS = 10_000;
+export const MAX_RELEASE_ARCHIVE_BYTES = 30 * 1024 * 1024;
+export const MAX_ZIP_ENTRY_BYTES = 32 * 1024 * 1024;
+const MAX_ZIP_MANIFEST_BYTES = 256 * 1024;
+const ARCHIVE_FETCH_TIMEOUT_MS = 60_000;
 const ALLOWED_ICON_MIMES = new Set([
   'image/svg+xml',
   'image/png',
@@ -302,6 +309,164 @@ function extractDigestSha256(asset) {
   return match ? match[1].toLowerCase() : null;
 }
 
+function applyCompatibilityMetadata(record, compat) {
+  if (!record || !compat || typeof compat !== 'object' || Array.isArray(compat)) return;
+  if (typeof compat.minLoaderVersion === 'string' && isValidSemVerRange(compat.minLoaderVersion)) {
+    record.minLoaderVersion = compat.minLoaderVersion;
+  }
+  if (Number.isInteger(compat.abiVersion) && compat.abiVersion >= 1) {
+    record.abiVersion = compat.abiVersion;
+  }
+}
+
+function inflateZipEntry(buf, entry, maxBytes) {
+  if (entry.method !== 0 && entry.method !== 8) return null;
+  if (entry.uncompressedSize > maxBytes) return null;
+  if (entry.localOffset < 0 || entry.localOffset + 30 > buf.length) return null;
+  if (buf.readUInt32LE(entry.localOffset) !== 0x04034b50) return null;
+
+  const localNameLen = buf.readUInt16LE(entry.localOffset + 26);
+  const localExtraLen = buf.readUInt16LE(entry.localOffset + 28);
+  const dataStart = entry.localOffset + 30 + localNameLen + localExtraLen;
+  const dataEnd = dataStart + entry.compressedSize;
+  if (dataStart < 0 || dataEnd > buf.length || entry.compressedSize < 0) return null;
+
+  const raw = buf.subarray(dataStart, dataEnd);
+  if (entry.method === 0) {
+    if (entry.compressedSize > maxBytes || entry.compressedSize !== entry.uncompressedSize) return null;
+    return raw;
+  }
+  try {
+    return zlib.inflateRawSync(raw, { maxOutputLength: maxBytes });
+  } catch {
+    return null;
+  }
+}
+
+export function extractZipEntriesForHashing(zipBuf, { entryDll = null, repoName = null, includeManifest = true } = {}) {
+  const empty = { dll: null, manifest: null };
+  if (!zipBuf) return empty;
+  const buf = Buffer.isBuffer(zipBuf) ? zipBuf : Buffer.from(zipBuf);
+  if (buf.length < 22) return empty;
+
+  const minEocdOffset = Math.max(0, buf.length - 22 - 65535);
+  let eocdOffset = -1;
+  for (let i = buf.length - 22; i >= minEocdOffset; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) return empty;
+
+  const diskNumber = buf.readUInt16LE(eocdOffset + 4);
+  const cdDisk = buf.readUInt16LE(eocdOffset + 6);
+  const cdEntryCount = buf.readUInt16LE(eocdOffset + 10);
+  const cdSize = buf.readUInt32LE(eocdOffset + 12);
+  const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+  if (
+    diskNumber !== 0 ||
+    cdDisk !== 0 ||
+    cdEntryCount === 0xffff ||
+    cdSize === 0xffffffff ||
+    cdOffset === 0xffffffff ||
+    cdOffset + cdSize > buf.length
+  ) {
+    return empty;
+  }
+
+  let manifestEntry = null;
+  const dllEntries = [];
+  let pos = cdOffset;
+  const cdEnd = cdOffset + cdSize;
+
+  for (let i = 0; i < cdEntryCount && pos + 46 <= cdEnd; i++) {
+    if (buf.readUInt32LE(pos) !== 0x02014b50) break;
+    const flags = buf.readUInt16LE(pos + 8);
+    const method = buf.readUInt16LE(pos + 10);
+    const compressedSize = buf.readUInt32LE(pos + 20);
+    const uncompressedSize = buf.readUInt32LE(pos + 24);
+    const nameLen = buf.readUInt16LE(pos + 28);
+    const extraLen = buf.readUInt16LE(pos + 30);
+    const commentLen = buf.readUInt16LE(pos + 32);
+    const localOffset = buf.readUInt32LE(pos + 42);
+    const nextPos = pos + 46 + nameLen + extraLen + commentLen;
+    if (nextPos > cdEnd) break;
+
+    const rawName = buf.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
+    pos = nextPos;
+
+    if ((flags & 1) !== 0) continue;
+    const normName = rawName.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!normName || normName.endsWith('/')) continue;
+
+    const baseName = path.posix.basename(normName);
+    const depth = normName.split('/').length - 1;
+    const entry = { normName, baseName, depth, method, compressedSize, uncompressedSize, localOffset };
+
+    if (includeManifest && normName.toLowerCase() === 'gakuloader-plugin.json' && !manifestEntry) {
+      manifestEntry = entry;
+    } else if (baseName.toLowerCase().endsWith('.dll')) {
+      dllEntries.push(entry);
+    }
+  }
+
+  let manifest = null;
+  if (manifestEntry) {
+    const manifestBuf = inflateZipEntry(buf, manifestEntry, MAX_ZIP_MANIFEST_BYTES);
+    if (manifestBuf) {
+      try {
+        const parsed = JSON.parse(manifestBuf.toString('utf8'));
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          manifest = parsed;
+        }
+      } catch {
+        manifest = null;
+      }
+    }
+  }
+
+  const effectiveEntryDll =
+    (typeof entryDll === 'string' && entryDll.trim() ? entryDll.trim() : null) ??
+    (typeof manifest?.install?.entryDll === 'string' && manifest.install.entryDll.trim()
+      ? manifest.install.entryDll.trim()
+      : null);
+
+  let selectedDll = null;
+  const byDepthAndName = (a, b) => (a.depth !== b.depth ? a.depth - b.depth : a.normName.localeCompare(b.normName, 'en'));
+
+  if (effectiveEntryDll) {
+    const targetLower = path.posix.basename(effectiveEntryDll).toLowerCase();
+    const matches = dllEntries.filter((e) => e.baseName.toLowerCase() === targetLower).sort(byDepthAndName);
+    selectedDll = matches[0] ?? null;
+  } else {
+    const candidates = dllEntries
+      .filter((e) => !EXCLUDED_DIRECT_DLL_NAMES.has(e.baseName.toLowerCase()))
+      .sort(byDepthAndName);
+    if (candidates.length === 1) {
+      selectedDll = candidates[0];
+    } else if (candidates.length > 1 && typeof repoName === 'string' && repoName.trim()) {
+      const targetStem = repoName.trim().toLowerCase();
+      selectedDll = candidates.find((e) => e.baseName.slice(0, -4).toLowerCase() === targetStem) ?? null;
+    }
+  }
+
+  let dll = null;
+  if (selectedDll && isSafePureDllFilename(selectedDll.baseName)) {
+    const dllBuf = inflateZipEntry(buf, selectedDll, MAX_ZIP_ENTRY_BYTES);
+    if (dllBuf) {
+      dll = {
+        name: selectedDll.baseName,
+        path: selectedDll.normName,
+        sha256: crypto.createHash('sha256').update(dllBuf).digest('hex'),
+        sizeBytes: dllBuf.length,
+      };
+    }
+  }
+
+  return { dll, manifest };
+}
+
 function normalizePatternList(raw) {
   if (typeof raw === 'string' && raw.trim().length > 0) return [raw.trim()];
   if (Array.isArray(raw)) return raw.filter((p) => typeof p === 'string' && p.trim().length > 0).map((p) => p.trim());
@@ -551,6 +716,7 @@ export function classifyReleasesIntoChannels({
         ...(selected.checksumAsset?.browser_download_url ? { checksumAssetUrl: selected.checksumAsset.browser_download_url } : {}),
       } : {}),
     };
+    applyCompatibilityMetadata(record, manifest?.compatibility);
 
     const bucket = ensureBucket(channelId, source, branchName);
     bucket.records.push(record);
@@ -651,6 +817,59 @@ async function enrichReleaseChecksum(record, fetchText, checksumCache) {
   const sha256 = parseChecksumText(sumsText, record.assetName, checksumName);
   if (sha256) {
     record.sha256 = sha256;
+  }
+}
+
+async function enrichReleaseArchive(record, { provider, manifest, repo, archiveCache }) {
+  if (!record || record.withdrawn || !record.downloadUrl) return;
+  if (typeof provider.fetchArchive !== 'function') return;
+  if (Number.isInteger(record.sizeBytes) && record.sizeBytes > MAX_RELEASE_ARCHIVE_BYTES) return;
+  const url = record.downloadUrl;
+  let extracted;
+  if (archiveCache.has(url)) {
+    extracted = archiveCache.get(url);
+  } else {
+    let buf = null;
+    try {
+      buf = await provider.fetchArchive(url, MAX_RELEASE_ARCHIVE_BYTES);
+    } catch {
+      buf = null;
+    }
+    if (!buf || buf.length === 0 || buf.length > MAX_RELEASE_ARCHIVE_BYTES) {
+      extracted = null;
+    } else if (record.assetKind === 'dll') {
+      const dllName = path.posix.basename(record.assetName || '');
+      extracted = {
+        dll: isSafePureDllFilename(dllName)
+          ? {
+            name: dllName,
+            sha256: crypto.createHash('sha256').update(buf).digest('hex'),
+          }
+          : null,
+        manifest: null,
+      };
+    } else if (record.assetKind === 'zip') {
+      const repoName = typeof repo?.full_name === 'string' ? repo.full_name.split('/')[1] : null;
+      extracted = extractZipEntriesForHashing(buf, {
+        entryDll: manifest?.install?.entryDll ?? null,
+        repoName,
+        includeManifest: true,
+      });
+    } else {
+      extracted = null;
+    }
+    archiveCache.set(url, extracted);
+  }
+  if (!extracted) return;
+  if (extracted.dll) {
+    record.entryDllSha256 = extracted.dll.sha256;
+    record.entryDllName = extracted.dll.name;
+  }
+  const historicalCompat = extracted.manifest?.compatibility;
+  if (historicalCompat && typeof historicalCompat === 'object' && !Array.isArray(historicalCompat)) {
+    delete record.minLoaderVersion;
+    delete record.abiVersion;
+    applyCompatibilityMetadata(record, historicalCompat);
   }
 }
 
@@ -1070,6 +1289,19 @@ function createOfflineProvider(fixtureData) {
       }
       return null;
     },
+    async fetchArchive(url, maxBytes = MAX_RELEASE_ARCHIVE_BYTES) {
+      const raw = fixtureData.binaryAssets?.[url];
+      if (raw === undefined || raw === null) return null;
+      const buf = Buffer.isBuffer(raw)
+        ? raw
+        : raw instanceof Uint8Array
+          ? Buffer.from(raw)
+          : typeof raw === 'string'
+            ? Buffer.from(raw, 'base64')
+            : null;
+      if (!buf || buf.length > maxBytes) return null;
+      return buf;
+    },
     async fetchOwnerProfile(login) {
       return fixtureData.owners?.[login] ?? null;
     },
@@ -1181,6 +1413,44 @@ function createGitHubProvider(token) {
           return null;
         }
         return Buffer.from(await res.arrayBuffer());
+      } catch {
+        return null;
+      }
+    },
+    async fetchArchive(url, maxBytes = MAX_RELEASE_ARCHIVE_BYTES) {
+      if (!isValidHttpsUrl(url)) return null;
+      try {
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'GakuLoader-Registry-Crawler/1.0' },
+          signal: AbortSignal.timeout(ARCHIVE_FETCH_TIMEOUT_MS),
+        });
+        if (!res.ok) return null;
+        const contentLength = Number(res.headers.get('content-length') || '');
+        if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+          return null;
+        }
+        if (!res.body) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          return buf.length <= maxBytes ? buf : null;
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let total = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > maxBytes) {
+              await reader.cancel().catch(() => {});
+              return null;
+            }
+            chunks.push(Buffer.from(value));
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        return Buffer.concat(chunks, total);
       } catch {
         return null;
       }
@@ -1325,6 +1595,7 @@ async function fetchAndClassifyRepoReleases({
   });
 
   const checksumCache = new Map();
+  const archiveCache = new Map();
   const headRecords = new Set();
   if (classified.latestRelease) headRecords.add(classified.latestRelease);
   if (classified.latestPrerelease) headRecords.add(classified.latestPrerelease);
@@ -1334,6 +1605,13 @@ async function fetchAndClassifyRepoReleases({
   }
   for (const rec of headRecords) {
     await enrichReleaseChecksum(rec, provider.fetchText, checksumCache);
+  }
+  const archiveRecords = new Set(headRecords);
+  for (const rec of classified.releases) {
+    if (rec && !rec.withdrawn && rec.downloadUrl) archiveRecords.add(rec);
+  }
+  for (const rec of archiveRecords) {
+    await enrichReleaseArchive(rec, { provider, manifest, repo, archiveCache });
   }
 
   const hasPublishedRelease = classified.releases.some((r) => !r.withdrawn && Boolean(r.downloadUrl));
@@ -1465,6 +1743,7 @@ export async function runCrawl({
 
   // Pre-crawl Mod-Directory GakuLoader candidates
   const discoveredByCanonical = new Map();
+  const discoveredIdsByRepo = new Map();
   const discoveredIconCandidates = [];
   let modDirectoryReadme = null;
   if (typeof provider.fetchModDirectoryReadme === 'function') {
@@ -1533,6 +1812,10 @@ export async function runCrawl({
       } catch {
         hasPluginManifest = false;
       }
+    }
+
+    if (effectiveManifest.id) {
+      discoveredIdsByRepo.set(canonicalKey, effectiveManifest.id);
     }
 
     if (effectiveManifest.icon) {
@@ -1617,6 +1900,7 @@ export async function runCrawl({
   const compatibilityFeed = compatibility ?? emptyFeeds.compatibility;
 
   const curatedHydratedRepos = {};
+  const curatedPkgByRepo = new Map();
   const hydratePackages = [
     ...(Array.isArray(officialFeed?.packages) ? officialFeed.packages : []),
     ...(Array.isArray(curatedFeed?.packages) ? curatedFeed.packages : []),
@@ -1634,6 +1918,7 @@ export async function runCrawl({
     };
     const syntheticManifest = {
       id: pkg.id,
+      compatibility: pkg.compatibility,
       release: pkg.release ?? { provider: 'github-releases' },
       install: pkg.install,
     };
@@ -1645,6 +1930,7 @@ export async function runCrawl({
         defaultBranch,
         withdrawnEntries,
       });
+      curatedPkgByRepo.set(key, { id: pkg.id, repoFullName: fullName });
       curatedHydratedRepos[key] = {
         branches: classified.branches,
         defaultChannel: classified.defaultChannel,
@@ -1716,6 +2002,48 @@ export async function runCrawl({
     }
   }
 
+  const dllHashMap = new Map();
+  const addDllHashRecord = (rec, { id, repoFullName }) => {
+    if (!rec || rec.withdrawn || !rec.downloadUrl) return;
+    const hash = typeof rec.entryDllSha256 === 'string' ? rec.entryDllSha256.toLowerCase() : '';
+    if (!/^[0-9a-f]{64}$/.test(hash)) return;
+    if (!rec.entryDllName || !isSafePureDllFilename(rec.entryDllName)) return;
+    if (!rec.assetName || !repoFullName || !rec.tag || !rec.version || !rec.channel) return;
+    if (dllHashMap.has(hash)) return;
+    dllHashMap.set(hash, {
+      ...(id ? { id } : {}),
+      repoFullName,
+      channel: rec.channel,
+      tag: rec.tag,
+      version: rec.version,
+      assetName: rec.assetName,
+      dllName: rec.entryDllName,
+    });
+  };
+  const collectDllHashes = (group, meta) => {
+    for (const rec of group?.releases ?? []) addDllHashRecord(rec, meta);
+    for (const ch of group?.channels ?? []) {
+      addDllHashRecord(ch?.latestStable, meta);
+      addDllHashRecord(ch?.latestPrerelease, meta);
+    }
+  };
+  for (const repo of taggedForBundle.repositories) {
+    collectDllHashes(repo, { id: repo.manifest?.id, repoFullName: repo.fullName });
+  }
+  for (const [key, entry] of Object.entries(curatedHydratedRepos)) {
+    const meta = curatedPkgByRepo.get(key);
+    if (!meta) continue;
+    collectDllHashes(entry, meta);
+  }
+  for (const repo of discovered.repositories) {
+    const id = discoveredIdsByRepo.get(repo.fullName.toLowerCase());
+    collectDllHashes(repo, { id, repoFullName: repo.fullName });
+  }
+  const dllHashes = {};
+  for (const key of [...dllHashMap.keys()].sort((a, b) => a.localeCompare(b, 'en'))) {
+    dllHashes[key] = dllHashMap.get(key);
+  }
+
   const bundle = {
     schema: 'gakuloader-bundle/1',
     generatedAt: provider.generatedAt,
@@ -1729,6 +2057,7 @@ export async function runCrawl({
       repositories: curatedHydratedRepos,
     },
     icons,
+    dllHashes,
   };
 
   const bundleErrors = validateBundleSnapshot(bundle, 'bundle.json');
@@ -1740,7 +2069,7 @@ export async function runCrawl({
     logger.log(
       `Crawled ${repoMap.size} repos -> ${repositories.length} valid, ${skipped.length} skipped, ` +
       `${discoveredRepos.length} discovered, ${Object.keys(curatedHydratedRepos).length} curated hydrated, ` +
-      `${Object.keys(icons).length} icons`
+      `${Object.keys(icons).length} icons, ${Object.keys(dllHashes).length} dllHashes`
     );
   }
 

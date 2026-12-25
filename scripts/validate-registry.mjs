@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 const SHA256_RE = /^[0-9a-f]{64}$/i;
+const LOWER_SHA256_RE = /^[0-9a-f]{64}$/;
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const WINDOWS_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 const VALID_KINDS = new Set(['plugin', 'system-plugin', 'loader', 'component']);
@@ -15,6 +16,18 @@ const VALID_WITHDRAWN_SEVERITIES = new Set(['critical', 'high', 'deprecated', 'm
 const VALID_DISTRIBUTION_CHANNELS = new Set(['community', 'author']);
 const VALID_REVIEW_STATUSES = new Set(['reviewed', 'unreviewed']);
 const VALID_COMPAT_STATUSES = new Set(['compatible', 'conflict']);
+export const VALID_PERMISSIONS = new Set([
+  'network',
+  'game-hooks',
+  'file-write',
+  'automation',
+  'clipboard',
+  'process',
+  'rendering',
+  'audio',
+  'input',
+  'vr',
+]);
 const RELATIONSHIP_RE = /^[a-z0-9][a-z0-9-]{0,31}$/i;
 const CHANNEL_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$/;
 const SAFE_TAG_PATTERN_RE = /^[a-zA-Z0-9*?._/+-]+$/;
@@ -161,6 +174,25 @@ function checkCompatibility(compat, errors, ctx) {
   }
   if (compat.minLoaderVersion !== undefined && !isValidSemVerRange(compat.minLoaderVersion)) {
     errors.push(`${ctx}: compatibility.minLoaderVersion "${compat.minLoaderVersion}" is not a valid SemVer or range`);
+  }
+}
+
+function checkPermissions(permissions, errors, ctx) {
+  if (permissions === undefined) return;
+  if (!Array.isArray(permissions)) {
+    errors.push(`${ctx}: permissions must be an array`);
+    return;
+  }
+  const seen = new Set();
+  for (let i = 0; i < permissions.length; i++) {
+    const perm = permissions[i];
+    if (typeof perm !== 'string' || !VALID_PERMISSIONS.has(perm)) {
+      errors.push(`${ctx}: permissions[${i}] "${perm}" must be one of ${[...VALID_PERMISSIONS].join('|')}`);
+    } else if (seen.has(perm)) {
+      errors.push(`${ctx}: permissions[${i}] "${perm}" is duplicated`);
+    } else {
+      seen.add(perm);
+    }
   }
 }
 
@@ -473,6 +505,7 @@ export function validatePluginManifest(manifest, sourceLabel = 'gakuloader-plugi
   }
 
   checkCompatibility(manifest.compatibility, errors, sourceLabel);
+  checkPermissions(manifest.permissions, errors, sourceLabel);
   checkDependencies(manifest.dependencies, manifest.id, errors, sourceLabel);
   checkConflicts(manifest.conflicts, manifest.id, errors, sourceLabel);
   checkReleaseSpec(manifest.release, errors, sourceLabel);
@@ -558,6 +591,20 @@ function validateLatestReleaseRecord(latest, errors, ctx, { requireShaWhenPresen
     if (latest[urlField] !== undefined && latest[urlField] !== null && !isValidHttpsUrl(latest[urlField])) {
       errors.push(`${ctx}: latest.${urlField} must be a valid https:// URL`);
     }
+  }
+  if (latest.minLoaderVersion !== undefined && !isValidSemVerRange(latest.minLoaderVersion)) {
+    errors.push(`${ctx}: latest.minLoaderVersion "${latest.minLoaderVersion}" is not a valid SemVer or range`);
+  }
+  if (latest.abiVersion !== undefined && (!Number.isInteger(latest.abiVersion) || latest.abiVersion < 1)) {
+    errors.push(`${ctx}: latest.abiVersion must be an integer >= 1`);
+  }
+  if (latest.entryDllSha256 !== undefined && latest.entryDllSha256 !== null) {
+    if (typeof latest.entryDllSha256 !== 'string' || !SHA256_RE.test(latest.entryDllSha256)) {
+      errors.push(`${ctx}: latest.entryDllSha256 must be a 64-char hex string`);
+    }
+  }
+  if (latest.entryDllName !== undefined && latest.entryDllName !== null && !isSafePureDllFilename(latest.entryDllName)) {
+    errors.push(`${ctx}: latest.entryDllName "${latest.entryDllName}" must be a pure .dll filename`);
   }
 }
 
@@ -670,6 +717,9 @@ export function validateWithdrawnFeed(data, sourceLabel = 'withdrawn.json') {
   if (!isValidIsoTimestamp(data.updatedAt)) {
     errors.push(`${sourceLabel}: updatedAt must be a valid ISO-8601 timestamp`);
   }
+  if (data.expiresAt !== undefined && !isValidIsoTimestamp(data.expiresAt)) {
+    errors.push(`${sourceLabel}: expiresAt must be a valid ISO-8601 timestamp`);
+  }
   if (!Array.isArray(data.entries)) {
     errors.push(`${sourceLabel}: entries must be an array`);
     return errors;
@@ -711,6 +761,12 @@ export function validateWithdrawnFeed(data, sourceLabel = 'withdrawn.json') {
       } else if (entry.replacementId === entry.id) {
         errors.push(`${ctx}: replacementId cannot equal id "${entry.id}"`);
       }
+    }
+    if (entry.forceDisable !== undefined && typeof entry.forceDisable !== 'boolean') {
+      errors.push(`${ctx}: forceDisable must be a boolean`);
+    }
+    if (entry.minSafeVersion !== undefined && !isValidSemVer(entry.minSafeVersion)) {
+      errors.push(`${ctx}: minSafeVersion "${entry.minSafeVersion}" is not valid SemVer 2.0.0`);
     }
   }
   return errors;
@@ -1072,6 +1128,44 @@ export function validateBundleSnapshot(data, sourceLabel = 'bundle.json') {
         }
         if (typeof dataUrl !== 'string' || !ICON_DATA_URL_RE.test(dataUrl)) {
           errors.push(`${ctx}: value must be a valid base64 image data URL`);
+        }
+      }
+    }
+  }
+
+  if (data.dllHashes !== undefined) {
+    if (!isPlainObject(data.dllHashes)) {
+      errors.push(`${sourceLabel}: dllHashes must be an object`);
+    } else {
+      for (const [hash, entry] of Object.entries(data.dllHashes)) {
+        const ctx = `${sourceLabel}.dllHashes[${JSON.stringify(hash)}]`;
+        if (!LOWER_SHA256_RE.test(hash)) {
+          errors.push(`${ctx}: key must be a lowercase 64-char hex SHA-256`);
+        }
+        if (!isPlainObject(entry)) {
+          errors.push(`${ctx}: must be an object`);
+          continue;
+        }
+        if (entry.id !== undefined && entry.id !== null && !isValidPluginId(entry.id)) {
+          errors.push(`${ctx}: id "${entry.id}" is invalid`);
+        }
+        if (!isNonEmptyString(entry.repoFullName) || !entry.repoFullName.includes('/')) {
+          errors.push(`${ctx}: repoFullName "${entry.repoFullName}" must be "owner/repo"`);
+        }
+        if (!isNonEmptyString(entry.channel) || !CHANNEL_ID_RE.test(entry.channel)) {
+          errors.push(`${ctx}: channel "${entry.channel}" must match ${CHANNEL_ID_RE}`);
+        }
+        if (!isNonEmptyString(entry.tag)) {
+          errors.push(`${ctx}: tag must be a non-empty string`);
+        }
+        if (!isNonEmptyString(entry.version)) {
+          errors.push(`${ctx}: version must be a non-empty string`);
+        }
+        if (!isSafeAssetFilenameOrPattern(entry.assetName)) {
+          errors.push(`${ctx}: assetName "${entry.assetName}" is invalid`);
+        }
+        if (!isSafePureDllFilename(entry.dllName)) {
+          errors.push(`${ctx}: dllName "${entry.dllName}" must be a pure .dll filename`);
         }
       }
     }
