@@ -72,6 +72,10 @@ GakuMarket 依据客户端订阅配置执行五级可信模型（远端清单不
 - `kind` 必须为 `"plugin"`、`"system-plugin"`、`"loader"` 或 `"component"`（仅当 `kind === "system-plugin"` 时 `systemPlugin` 才可为 `true`）。
 - 对于 `"plugin"` 与 `"system-plugin"`，`install.layout` 必须为 `"plugins-root"`，且 `install.entryDll` 必须为纯 `.dll` 文件名，禁止包含路径分隔符或目录穿越（`..`）。
 - 所有 URL 必须使用 `https://`。
+- 可选多分支更新通道配置（均向后兼容）：
+  - `release.defaultChannel`：默认通道 ID（匹配 `^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$`）。
+  - `release.assetPattern` / `release.prereleaseAssetPattern`：支持单个安全通配符字符串，或非空字符串数组（按顺序匹配）；省略或未命中时爬虫会回退到启发式资产选择（排除 `source`/`src`/`desktop`/`all-in-one`）。
+  - `release.channels[]`：显式通道规则数组，每项包含唯一 `id`，以及可选的 `branch`、`label`、`labels`（多语言映射）、`tagPattern`、`includePrerelease`、`assetPattern`、`hidden`、`archived`。
 
 ### 2. 启用 GitHub Topic 自动发现（可选）
 

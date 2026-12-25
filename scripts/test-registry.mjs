@@ -7,9 +7,16 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  classifyReleasesIntoChannels,
+  compareReleaseRecords,
   computeChangesSnapshot,
+  isEphemeralBranch,
+  isPrereleaseTagHeuristic,
+  isWithdrawnRelease,
   normalizeTagToSemVer,
   parseSha256Sums,
+  runCrawl,
+  selectReleaseAsset,
 } from './crawl-github-tags.mjs';
 import {
   validateChangesSnapshot,
@@ -492,4 +499,475 @@ test('offline crawler produces valid tagged.json and changes.json with diffing a
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('release.defaultChannel, array assetPattern, and release.channels[] validation', () => {
+  // Legacy manifest without channels / defaultChannel still passes.
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest()), []);
+
+  // Optional assetPattern omitted (heuristic mode) passes.
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest({
+    release: { provider: 'github-releases' },
+  })), []);
+
+  // Valid multi-channel manifest with array patterns and localized labels.
+  assert.deepEqual(validatePluginManifest(makeValidPluginManifest({
+    release: {
+      provider: 'github-releases',
+      defaultChannel: 'main',
+      assetPattern: ['SamplePlugin-*-win-x64.zip', 'SamplePlugin-*.zip'],
+      prereleaseAssetPattern: ['SamplePlugin-*-beta-*.zip', 'SamplePlugin-*-win-x64.zip'],
+      channels: [
+        {
+          id: 'main',
+          branch: 'main',
+          label: 'Stable',
+          labels: { 'zh-CN': '稳定版', en: 'Stable', ja: '安定版' },
+          includePrerelease: false,
+          hidden: false,
+          archived: false,
+        },
+        {
+          id: 'release/2.0',
+          branch: '2.0',
+          tagPattern: 'v2.*',
+          includePrerelease: true,
+          assetPattern: ['SamplePlugin-v2-*.zip', 'SamplePlugin-minimal-*.zip'],
+        },
+        {
+          id: 'legacy-1.0',
+          tagPattern: 'v1.?',
+          archived: true,
+          hidden: true,
+        },
+      ],
+    },
+  })), []);
+
+  const invalidCases = [
+    ['bad defaultChannel chars', { release: { provider: 'github-releases', defaultChannel: 'bad channel!' } }],
+    ['empty assetPattern array', { release: { provider: 'github-releases', assetPattern: [] } }],
+    ['unsafe assetPattern in array', { release: { provider: 'github-releases', assetPattern: ['ok.zip', '../evil.zip'] } }],
+    ['empty prereleaseAssetPattern array', { release: { provider: 'github-releases', prereleaseAssetPattern: [] } }],
+    ['channels not array', { release: { provider: 'github-releases', channels: {} } }],
+    ['channel missing id', { release: { provider: 'github-releases', channels: [{ branch: 'beta' }] } }],
+    ['channel bad id', { release: { provider: 'github-releases', channels: [{ id: '-bad' }] } }],
+    ['duplicate channel ids', { release: { provider: 'github-releases', channels: [{ id: 'beta' }, { id: 'Beta' }] } }],
+    ['empty channel branch', { release: { provider: 'github-releases', channels: [{ id: 'beta', branch: '' }] } }],
+    ['empty channel label', { release: { provider: 'github-releases', channels: [{ id: 'beta', label: ' ' }] } }],
+    ['bad channel labels map', { release: { provider: 'github-releases', channels: [{ id: 'beta', labels: { en: '' } }] } }],
+    ['unsafe tagPattern', { release: { provider: 'github-releases', channels: [{ id: 'beta', tagPattern: 'v1.[0-9]' }] } }],
+    ['traversal tagPattern', { release: { provider: 'github-releases', channels: [{ id: 'beta', tagPattern: 'v1..2' }] } }],
+    ['non-boolean includePrerelease', { release: { provider: 'github-releases', channels: [{ id: 'beta', includePrerelease: 'yes' }] } }],
+    ['empty channel assetPattern array', { release: { provider: 'github-releases', channels: [{ id: 'beta', assetPattern: [] }] } }],
+    ['non-boolean hidden', { release: { provider: 'github-releases', channels: [{ id: 'beta', hidden: 1 }] } }],
+    ['non-boolean archived', { release: { provider: 'github-releases', channels: [{ id: 'beta', archived: 'true' }] } }],
+  ];
+
+  for (const [label, overrides] of invalidCases) {
+    const errs = validatePluginManifest(makeValidPluginManifest(overrides), label);
+    assert.ok(errs.length > 0, `Expected validation failure for: ${label}`);
+  }
+});
+
+test('multi-branch helpers: ephemeral branches, prerelease heuristics, withdrawn detection, and sorting', () => {
+  for (const b of ['pr/v0.9.95', 'wip/ui', 'docs/readme', 'doc/api', 'feature/x', 'feat/y', 'fix/z', 'hotfix/1', 'codex/a', 'review/b', 'backup/c', 'backup-old', 'temp/d', 'tmp/e', 'chore/f', 'test/g']) {
+    assert.equal(isEphemeralBranch(b), true, `Expected ephemeral: ${b}`);
+  }
+  for (const b of ['main', 'beta', '1.0', '2.0', 'dev', 'release/1.0']) {
+    assert.equal(isEphemeralBranch(b), false, `Expected non-ephemeral: ${b}`);
+  }
+
+  for (const tag of ['v0.2.0-rc.5', 'v0.2.0-rc5', 'beta-20261224-8cc8ad0', 'v1.0.0-alpha.1', 'v0.9.94-wip', 'v1.2.3-pre.1', 'v1.2.3-preview', 'v1.2.3-nightly', 'v1.2.3-canary.2', 'v1.2.3-test']) {
+    assert.equal(isPrereleaseTagHeuristic(tag), true, `Expected prerelease: ${tag}`);
+  }
+  for (const tag of ['v0.2.0', 'v1.0.0+gaku1', 'fork-v5.0.13', 'v1.0.0-latest', 'v1.0.0-contest']) {
+    assert.equal(isPrereleaseTagHeuristic(tag), false, `Expected stable: ${tag}`);
+  }
+
+  assert.equal(isWithdrawnRelease({ name: '[已撤回] v0.2.0-rc.4', tag_name: 'v0.2.0-rc.4' }), true);
+  assert.equal(isWithdrawnRelease({ name: '[WITHDRAWN] Broken build', tag_name: 'v0.2.0' }), true);
+  assert.equal(isWithdrawnRelease({ name: '[Yanked] Old build', tag_name: 'v0.1.0' }), true);
+  assert.equal(isWithdrawnRelease({ name: 'Normal release', tag_name: 'v0.2.0' }), false);
+  assert.equal(
+    isWithdrawnRelease(
+      { name: 'Normal title', tag_name: 'v0.2.0-rc.4' },
+      [{ id: 'gakumotion', affectedVersions: '=0.2.0-rc.4', reason: 'Critical crash' }],
+      'gakumotion'
+    ),
+    true
+  );
+  assert.equal(
+    isWithdrawnRelease(
+      { name: 'Normal title', tag_name: 'v0.2.0' },
+      [{ id: 'gakumotion', affectedVersions: '=0.2.0-rc.4', reason: 'Critical crash' }],
+      'gakumotion'
+    ),
+    false
+  );
+  assert.equal(
+    isWithdrawnRelease(
+      { name: 'Normal title', tag_name: 'v2.0.0' },
+      [{ id: 'gakumotion', affectedVersions: '^1.0.0', reason: 'Old major' }],
+      'gakumotion'
+    ),
+    false
+  );
+
+  // SemVer sorting (ignoring +build) and non-SemVer fallback.
+  const sortedSemver = [
+    { tag: 'v0.2.0-rc.5', version: '0.2.0-rc.5', publishedAt: '2026-12-20T00:00:00Z' },
+    { tag: 'v0.2.0', version: '0.2.0', publishedAt: '2026-12-19T00:00:00Z' },
+    { tag: 'v0.2.0-rc.10', version: '0.2.0-rc.10', publishedAt: '2026-12-18T00:00:00Z' },
+    { tag: 'v0.2.0+build.2', version: '0.2.0+build.2', publishedAt: '2026-12-21T00:00:00Z' },
+  ].sort(compareReleaseRecords);
+  assert.deepEqual(sortedSemver.map((r) => r.tag), ['v0.2.0+build.2', 'v0.2.0', 'v0.2.0-rc.10', 'v0.2.0-rc.5']);
+
+  const sortedNonSemver = [
+    { tag: 'beta-20261223-aaaaaaa', version: 'beta-20261223-aaaaaaa', publishedAt: '2026-12-23T10:00:00Z' },
+    { tag: 'beta-20261224-8cc8ad0', version: 'beta-20261224-8cc8ad0', publishedAt: '2026-12-24T10:00:00Z' },
+  ].sort(compareReleaseRecords);
+  assert.deepEqual(sortedNonSemver.map((r) => r.tag), ['beta-20261224-8cc8ad0', 'beta-20261223-aaaaaaa']);
+});
+
+test('GakuMotion, GakuStage, GakuActors, and GakuLTM multi-branch & heuristic asset scenarios', async () => {
+  const betaSha = '8cc8ad0'.padEnd(40, 'a');
+  const stageSha = '1234567'.padEnd(40, 'b');
+
+  // 1. GakuMotion scenario
+  const gmManifest = makeValidPluginManifest({
+    id: 'gakumotion',
+    name: 'GakuMotion',
+    release: {
+      provider: 'github-releases',
+      assetPattern: 'GakuMotion-*-win-x64.zip',
+    },
+  });
+  const gmClassified = classifyReleasesIntoChannels({
+    manifest: gmManifest,
+    defaultBranch: 'main',
+    branches: ['main', 'beta', 'feat/camera-v2'],
+    commitBranches: { [betaSha]: ['beta'] },
+    releases: [
+      {
+        tag_name: 'v0.2.0',
+        name: 'GakuMotion v0.2.0',
+        prerelease: false,
+        draft: false,
+        target_commitish: 'main',
+        published_at: '2026-12-20T00:00:00Z',
+        assets: [
+          {
+            name: 'GakuMotion-v0.2.0-win-x64.zip',
+            browser_download_url: 'https://github.com/example/GakuMotion/releases/download/v0.2.0/GakuMotion-v0.2.0-win-x64.zip',
+            size: 1000,
+          },
+        ],
+      },
+      {
+        tag_name: 'v0.2.0-rc.5',
+        name: 'GakuMotion v0.2.0-rc.5',
+        prerelease: false, // mislabeled!
+        draft: false,
+        target_commitish: 'main',
+        published_at: '2026-12-21T00:00:00Z',
+        assets: [
+          {
+            name: 'GakuMotion-v0.2.0-rc.5-win-x64.zip',
+            browser_download_url: 'https://github.com/example/GakuMotion/releases/download/v0.2.0-rc.5/GakuMotion-v0.2.0-rc.5-win-x64.zip',
+            size: 1001,
+          },
+        ],
+      },
+      {
+        tag_name: 'v0.2.0-rc.4',
+        name: '[已撤回] GakuMotion v0.2.0-rc.4',
+        prerelease: true,
+        draft: false,
+        target_commitish: 'main',
+        published_at: '2026-12-19T00:00:00Z',
+        assets: [], // no zip
+      },
+      {
+        tag_name: 'beta-20261224-8cc8ad0',
+        name: 'Beta build 8cc8ad0',
+        prerelease: true,
+        draft: false,
+        target_commitish: betaSha,
+        published_at: '2026-12-24T00:00:00Z',
+        assets: [
+          {
+            name: 'GakuMotion-beta-20261224-8cc8ad0-win-x64.zip',
+            browser_download_url: 'https://github.com/example/GakuMotion/releases/download/beta-20261224-8cc8ad0/GakuMotion-beta-20261224-8cc8ad0-win-x64.zip',
+            size: 1002,
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(gmClassified.branches, ['main', 'beta']);
+  assert.equal(gmClassified.defaultChannel, 'main');
+  assert.equal(gmClassified.latestRelease.tag, 'v0.2.0');
+  assert.equal(gmClassified.latestPrerelease.tag, 'v0.2.0-rc.5');
+  assert.equal(gmClassified.latestPrerelease.effectivePrerelease, true);
+  assert.equal(gmClassified.latestPrerelease.prerelease, false);
+  const gmBeta = gmClassified.channels.find((c) => c.id === 'beta');
+  assert.ok(gmBeta);
+  assert.equal(gmBeta.defaultIncludePrerelease, true);
+  assert.equal(gmBeta.latestPrerelease.tag, 'beta-20261224-8cc8ad0');
+  assert.equal(gmBeta.latestPrerelease.version, 'beta-20261224-8cc8ad0');
+  const gmRc4 = gmClassified.releases.find((r) => r.tag === 'v0.2.0-rc.4');
+  assert.ok(gmRc4);
+  assert.equal(gmRc4.withdrawn, true);
+  assert.equal(gmRc4.downloadUrl, undefined);
+
+  // 2. GakuStage scenario (1.0 + 2.0 branches, minimal zip heuristic, SHA target_commitish)
+  const gsManifest = makeValidPluginManifest({
+    id: 'gakustage',
+    name: 'GakuStage',
+    release: { provider: 'github-releases' },
+  });
+  const gsClassified = classifyReleasesIntoChannels({
+    manifest: gsManifest,
+    defaultBranch: '2.0',
+    branches: ['1.0', '2.0'],
+    commitBranches: { [stageSha]: '2.0' },
+    releases: [
+      {
+        tag_name: 'v2.1.1',
+        prerelease: false,
+        draft: false,
+        target_commitish: stageSha,
+        published_at: '2026-12-22T00:00:00Z',
+        assets: [
+          {
+            name: 'GakuStage-v2.1.1-all-in-one.zip',
+            browser_download_url: 'https://github.com/example/GakuStage/releases/download/v2.1.1/GakuStage-v2.1.1-all-in-one.zip',
+            size: 5000,
+          },
+          {
+            name: 'GakuStage-v2.1.1-minimal.zip',
+            browser_download_url: 'https://github.com/example/GakuStage/releases/download/v2.1.1/GakuStage-v2.1.1-minimal.zip',
+            size: 2000,
+          },
+        ],
+      },
+      {
+        tag_name: 'v1.9.0',
+        prerelease: false,
+        draft: false,
+        target_commitish: '1.0',
+        published_at: '2026-12-10T00:00:00Z',
+        assets: [
+          {
+            name: 'GakuStage-v1.9.0-win-x64.zip',
+            browser_download_url: 'https://github.com/example/GakuStage/releases/download/v1.9.0/GakuStage-v1.9.0-win-x64.zip',
+            size: 1500,
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(gsClassified.latestRelease.tag, 'v2.1.1');
+  assert.equal(gsClassified.latestRelease.assetName, 'GakuStage-v2.1.1-minimal.zip');
+  assert.equal(gsClassified.latestRelease.assetKind, 'zip');
+  assert.equal(gsClassified.latestRelease.heuristicAsset, true);
+  assert.equal(gsClassified.channels.find((c) => c.id === '1.0').latestStable.tag, 'v1.9.0');
+
+  // 3. GakuActors scenario (plugin vs desktop zip heuristic)
+  const actorsSelected = selectReleaseAsset(
+    {
+      tag_name: 'fork-v5.0.13',
+      prerelease: false,
+      assets: [
+        {
+          name: 'GakuActors-desktop-v5.0.13.zip',
+          browser_download_url: 'https://github.com/example/GakuActors/releases/download/fork-v5.0.13/GakuActors-desktop-v5.0.13.zip',
+          size: 9000,
+        },
+        {
+          name: 'GakuActors-plugin-v5.0.13.zip',
+          browser_download_url: 'https://github.com/example/GakuActors/releases/download/fork-v5.0.13/GakuActors-plugin-v5.0.13.zip',
+          size: 3000,
+        },
+        {
+          name: 'GakuActors-plugin-v5.0.13.zip.sha256',
+          browser_download_url: 'https://github.com/example/GakuActors/releases/download/fork-v5.0.13/GakuActors-plugin-v5.0.13.zip.sha256',
+          size: 65,
+        },
+      ],
+    },
+    makeValidPluginManifest({ id: 'gakuactors', release: { provider: 'github-releases' } })
+  );
+  assert.ok(actorsSelected);
+  assert.equal(actorsSelected.asset.name, 'GakuActors-plugin-v5.0.13.zip');
+  assert.equal(actorsSelected.assetKind, 'zip');
+  assert.equal(actorsSelected.heuristicAsset, true);
+  assert.equal(actorsSelected.checksumAsset.name, 'GakuActors-plugin-v5.0.13.zip.sha256');
+
+  // 4. GakuLTM scenario (*-wip mislabeled, pr/v0.9.95 filtered, source.zip excluded, Win64.zip selected, .dll fallback)
+  const ltmManifest = makeValidPluginManifest({
+    id: 'gakultm',
+    name: 'GakuLTM',
+    release: { provider: 'github-releases' },
+    install: { layout: 'plugins-root', entryDll: 'GakuLTM.dll', auxiliaryDlls: [], preservePaths: [] },
+  });
+  const ltmClassified = classifyReleasesIntoChannels({
+    manifest: ltmManifest,
+    defaultBranch: 'main',
+    branches: ['main', 'pr/v0.9.95'],
+    releases: [
+      {
+        tag_name: 'v0.9.95-pr',
+        prerelease: true,
+        draft: false,
+        target_commitish: 'pr/v0.9.95',
+        published_at: '2026-12-24T00:00:00Z',
+        assets: [
+          {
+            name: 'GakuLTM-v0.9.95-Win64.zip',
+            browser_download_url: 'https://github.com/example/GakuLTM/releases/download/v0.9.95-pr/GakuLTM-v0.9.95-Win64.zip',
+            size: 1200,
+          },
+        ],
+      },
+      {
+        tag_name: 'v0.9.94-wip',
+        prerelease: false, // mislabeled!
+        draft: false,
+        target_commitish: 'main',
+        published_at: '2026-12-23T00:00:00Z',
+        assets: [
+          {
+            name: 'GakuLTM-source.zip',
+            browser_download_url: 'https://github.com/example/GakuLTM/releases/download/v0.9.94-wip/GakuLTM-source.zip',
+            size: 500,
+          },
+          {
+            name: 'GakuLTM-v0.9.94-Win64.zip',
+            browser_download_url: 'https://github.com/example/GakuLTM/releases/download/v0.9.94-wip/GakuLTM-v0.9.94-Win64.zip',
+            size: 1234,
+          },
+        ],
+      },
+      {
+        tag_name: 'v0.9.93',
+        prerelease: false,
+        draft: false,
+        target_commitish: 'main',
+        published_at: '2026-12-22T00:00:00Z',
+        assets: [
+          {
+            name: 'source.zip',
+            browser_download_url: 'https://github.com/example/GakuLTM/archive/refs/tags/v0.9.93.zip',
+            size: 100,
+          },
+          {
+            name: 'openxr_loader.dll',
+            browser_download_url: 'https://github.com/example/GakuLTM/releases/download/v0.9.93/openxr_loader.dll',
+            size: 200,
+          },
+          {
+            name: 'WebView2Loader.dll',
+            browser_download_url: 'https://github.com/example/GakuLTM/releases/download/v0.9.93/WebView2Loader.dll',
+            size: 200,
+          },
+          {
+            name: 'GakuLTM-CleanLegacy.dll',
+            browser_download_url: 'https://github.com/example/GakuLTM/releases/download/v0.9.93/GakuLTM-CleanLegacy.dll',
+            size: 200,
+          },
+          {
+            name: 'GakuLTM.dll',
+            browser_download_url: 'https://github.com/example/GakuLTM/releases/download/v0.9.93/GakuLTM.dll',
+            size: 888,
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(ltmClassified.branches, ['main']);
+  assert.equal(ltmClassified.channels.length, 1);
+  assert.equal(ltmClassified.latestPrerelease.tag, 'v0.9.94-wip');
+  assert.equal(ltmClassified.latestPrerelease.assetName, 'GakuLTM-v0.9.94-Win64.zip');
+  assert.equal(ltmClassified.latestPrerelease.effectivePrerelease, true);
+  assert.equal(ltmClassified.latestRelease.tag, 'v0.9.93');
+  assert.equal(ltmClassified.latestRelease.assetName, 'GakuLTM.dll');
+  assert.equal(ltmClassified.latestRelease.assetKind, 'dll');
+  assert.equal(ltmClassified.latestRelease.heuristicAsset, true);
+
+  // Validate full tagged.json via runCrawl including sidecar .sha256 lookup
+  const sidecarHash = 'e'.repeat(64);
+  const { tagged } = await runCrawl({
+    logger: null,
+    provider: {
+      generatedAt: '2026-12-25T00:00:00Z',
+      async searchByTopic(topic) {
+        if (topic !== 'gakuloader-plugin') return [];
+        return [
+          {
+            full_name: 'example/GakuActors',
+            html_url: 'https://github.com/example/GakuActors',
+            default_branch: 'main',
+            topics: ['gakuloader-plugin'],
+            stargazers_count: 42,
+            pushed_at: '2026-12-24T00:00:00Z',
+          },
+        ];
+      },
+      async fetchManifestRaw() {
+        return JSON.stringify(makeValidPluginManifest({
+          id: 'gakuactors',
+          name: 'GakuActors',
+          links: { repository: 'https://github.com/example/GakuActors' },
+          release: {
+            provider: 'github-releases',
+            assetPattern: ['GakuActors-plugin-*.zip'],
+            channels: [{ id: 'main', branch: 'main', label: 'Main' }],
+          },
+        }));
+      },
+      async fetchBranches() {
+        return ['main', 'docs/guide'];
+      },
+      async fetchBranchForCommit() {
+        return null;
+      },
+      async fetchReleases() {
+        return [
+          {
+            tag_name: 'fork-v5.0.13',
+            prerelease: false,
+            draft: false,
+            target_commitish: 'main',
+            published_at: '2026-12-24T00:00:00Z',
+            assets: [
+              {
+                name: 'GakuActors-plugin-v5.0.13.zip',
+                browser_download_url: 'https://github.com/example/GakuActors/releases/download/fork-v5.0.13/GakuActors-plugin-v5.0.13.zip',
+                size: 3000,
+              },
+              {
+                name: 'GakuActors-plugin-v5.0.13.zip.sha256',
+                browser_download_url: 'https://github.com/example/GakuActors/releases/download/fork-v5.0.13/GakuActors-plugin-v5.0.13.zip.sha256',
+                size: 65,
+              },
+            ],
+          },
+        ];
+      },
+      async fetchText(url) {
+        if (url.endsWith('.sha256')) return `${sidecarHash}\n`;
+        return null;
+      },
+    },
+  });
+  assert.deepEqual(validateTaggedSnapshot(tagged), []);
+  const repoEntry = tagged.repositories[0];
+  assert.deepEqual(repoEntry.branches, ['main']);
+  assert.equal(repoEntry.defaultChannel, 'main');
+  assert.equal(repoEntry.latestRelease.version, 'fork-v5.0.13');
+  assert.equal(repoEntry.latestRelease.sha256, sidecarHash);
+  assert.equal(repoEntry.channels[0].source, 'explicit');
+  assert.equal(repoEntry.channels[0].label, 'Main');
 });

@@ -72,6 +72,10 @@ GakuMarket はクライアント側の購読設定に基づいて 5 段階の信
 - `kind` は `"plugin"`、`"system-plugin"`、`"loader"`、`"component"` のいずれかである必要があります（`systemPlugin` が `true` を取れるのは `kind === "system-plugin"` の場合のみです）。
 - `"plugin"` および `"system-plugin"` の場合、`install.layout` は `"plugins-root"`、かつ `install.entryDll` はパス区切りや親ディレクトリ参照（`..`）を含まない純粋な `.dll` ファイル名である必要があります。
 - すべての URL は `https://` を使用する必要があります。
+- 任意のマルチブランチ更新チャンネル（後方互換）：
+  - `release.defaultChannel`：`^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$` に一致するデフォルトチャンネル ID。
+  - `release.assetPattern` / `release.prereleaseAssetPattern`：安全なパターン文字列または非空の配列。省略・不一致時はヒューリスティック選択にフォールバックします。
+  - `release.channels[]`：一意の `id` と任意の `branch`、`label`、`labels`、`tagPattern`、`includePrerelease`、`assetPattern`、`hidden`、`archived` を指定できる明示的なチャンネルルール配列。
 
 ### 2. GitHub トピック自動検出を有効にする（任意）
 

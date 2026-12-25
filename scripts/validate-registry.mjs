@@ -16,6 +16,10 @@ const VALID_DISTRIBUTION_CHANNELS = new Set(['community', 'author']);
 const VALID_REVIEW_STATUSES = new Set(['reviewed', 'unreviewed']);
 const VALID_COMPAT_STATUSES = new Set(['compatible', 'conflict']);
 const RELATIONSHIP_RE = /^[a-z0-9][a-z0-9-]{0,31}$/i;
+const CHANNEL_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$/;
+const SAFE_TAG_PATTERN_RE = /^[a-zA-Z0-9*?._/+-]+$/;
+const VALID_CHANNEL_SOURCES = new Set(['explicit', 'branch', 'fallback']);
+const VALID_ASSET_KINDS = new Set(['zip', 'dll']);
 
 export function isPlainObject(val) {
   return val !== null && typeof val === 'object' && !Array.isArray(val);
@@ -208,6 +212,79 @@ function checkConflicts(conflicts, selfId, errors, ctx) {
   }
 }
 
+function checkAssetPatternOrArray(value, fieldName, errors, ctx, { required = false } = {}) {
+  if (value === undefined) {
+    if (required) errors.push(`${ctx}: ${fieldName} is required`);
+    return;
+  }
+  if (typeof value === 'string') {
+    if (!isSafeAssetFilenameOrPattern(value)) {
+      errors.push(`${ctx}: ${fieldName} "${value}" is invalid`);
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      errors.push(`${ctx}: ${fieldName} must be a non-empty array when provided as an array`);
+      return;
+    }
+    for (let i = 0; i < value.length; i++) {
+      if (!isSafeAssetFilenameOrPattern(value[i])) {
+        errors.push(`${ctx}: ${fieldName}[${i}] "${value[i]}" is invalid`);
+      }
+    }
+    return;
+  }
+  errors.push(`${ctx}: ${fieldName} must be a safe pattern string or non-empty array of safe pattern strings`);
+}
+
+function checkReleaseChannels(channels, errors, ctx) {
+  if (channels === undefined) return;
+  if (!Array.isArray(channels)) {
+    errors.push(`${ctx}: release.channels must be an array`);
+    return;
+  }
+  const seenIds = new Set();
+  for (let i = 0; i < channels.length; i++) {
+    const ch = channels[i];
+    const chCtx = `${ctx}: release.channels[${i}]`;
+    if (!isPlainObject(ch)) {
+      errors.push(`${chCtx} must be an object`);
+      continue;
+    }
+    if (!isNonEmptyString(ch.id) || !CHANNEL_ID_RE.test(ch.id)) {
+      errors.push(`${chCtx}.id "${ch.id}" must match ${CHANNEL_ID_RE}`);
+    } else {
+      const key = ch.id.toLowerCase();
+      if (seenIds.has(key)) {
+        errors.push(`${chCtx}.id "${ch.id}" is duplicated`);
+      } else {
+        seenIds.add(key);
+      }
+    }
+    if (ch.branch !== undefined && !isNonEmptyString(ch.branch)) {
+      errors.push(`${chCtx}.branch must be a non-empty string`);
+    }
+    if (ch.label !== undefined && !isNonEmptyString(ch.label)) {
+      errors.push(`${chCtx}.label must be a non-empty string`);
+    }
+    checkLocalizedMap(ch.labels, 'labels', errors, chCtx);
+    if (ch.tagPattern !== undefined && (!isNonEmptyString(ch.tagPattern) || !SAFE_TAG_PATTERN_RE.test(ch.tagPattern) || ch.tagPattern.includes('..'))) {
+      errors.push(`${chCtx}.tagPattern "${ch.tagPattern}" is not a safe tag pattern`);
+    }
+    if (ch.includePrerelease !== undefined && typeof ch.includePrerelease !== 'boolean') {
+      errors.push(`${chCtx}.includePrerelease must be a boolean`);
+    }
+    checkAssetPatternOrArray(ch.assetPattern, 'assetPattern', errors, chCtx);
+    if (ch.hidden !== undefined && typeof ch.hidden !== 'boolean') {
+      errors.push(`${chCtx}.hidden must be a boolean`);
+    }
+    if (ch.archived !== undefined && typeof ch.archived !== 'boolean') {
+      errors.push(`${chCtx}.archived must be a boolean`);
+    }
+  }
+}
+
 function checkReleaseSpec(release, errors, ctx) {
   if (release === undefined) return;
   if (!isPlainObject(release)) {
@@ -217,15 +294,15 @@ function checkReleaseSpec(release, errors, ctx) {
   if (!VALID_RELEASE_PROVIDERS.has(release.provider)) {
     errors.push(`${ctx}: release.provider must be "github-releases" or "gitee-releases"`);
   }
-  if (!isSafeAssetFilenameOrPattern(release.assetPattern)) {
-    errors.push(`${ctx}: release.assetPattern "${release.assetPattern}" is invalid`);
+  if (release.defaultChannel !== undefined && (!isNonEmptyString(release.defaultChannel) || !CHANNEL_ID_RE.test(release.defaultChannel))) {
+    errors.push(`${ctx}: release.defaultChannel "${release.defaultChannel}" must match ${CHANNEL_ID_RE}`);
   }
-  if (release.prereleaseAssetPattern !== undefined && !isSafeAssetFilenameOrPattern(release.prereleaseAssetPattern)) {
-    errors.push(`${ctx}: release.prereleaseAssetPattern "${release.prereleaseAssetPattern}" is invalid`);
-  }
+  checkAssetPatternOrArray(release.assetPattern, 'release.assetPattern', errors, ctx);
+  checkAssetPatternOrArray(release.prereleaseAssetPattern, 'release.prereleaseAssetPattern', errors, ctx);
   if (release.checksumAsset !== undefined && !isSafeAssetFilenameOrPattern(release.checksumAsset)) {
     errors.push(`${ctx}: release.checksumAsset "${release.checksumAsset}" is invalid`);
   }
+  checkReleaseChannels(release.channels, errors, ctx);
 }
 
 function checkUpstream(upstream, errors, ctx) {
@@ -413,14 +490,14 @@ export function validatePluginManifest(manifest, sourceLabel = 'gakuloader-plugi
   return errors;
 }
 
-function validateLatestReleaseRecord(latest, errors, ctx, { requireShaWhenPresent = false } = {}) {
+function validateLatestReleaseRecord(latest, errors, ctx, { requireShaWhenPresent = false, allowMissingAsset = false } = {}) {
   if (latest === undefined || latest === null) return;
   if (!isPlainObject(latest)) {
     errors.push(`${ctx}: latest must be null or an object`);
     return;
   }
-  if (!isValidSemVer(latest.version)) {
-    errors.push(`${ctx}: latest.version "${latest.version}" is not valid SemVer 2.0.0`);
+  if (!isNonEmptyString(latest.version)) {
+    errors.push(`${ctx}: latest.version "${latest.version}" must be a non-empty string`);
   }
   if (!isNonEmptyString(latest.tag)) {
     errors.push(`${ctx}: latest.tag must be a non-empty string`);
@@ -428,13 +505,42 @@ function validateLatestReleaseRecord(latest, errors, ctx, { requireShaWhenPresen
   if (latest.prerelease !== undefined && typeof latest.prerelease !== 'boolean') {
     errors.push(`${ctx}: latest.prerelease must be a boolean`);
   }
+  if (latest.effectivePrerelease !== undefined && typeof latest.effectivePrerelease !== 'boolean') {
+    errors.push(`${ctx}: latest.effectivePrerelease must be a boolean`);
+  }
+  if (latest.channel !== undefined && (!isNonEmptyString(latest.channel) || !CHANNEL_ID_RE.test(latest.channel))) {
+    errors.push(`${ctx}: latest.channel "${latest.channel}" must match ${CHANNEL_ID_RE}`);
+  }
+  if (latest.targetCommitish !== undefined && latest.targetCommitish !== null && !isNonEmptyString(latest.targetCommitish)) {
+    errors.push(`${ctx}: latest.targetCommitish must be a non-empty string`);
+  }
+  if (latest.withdrawn !== undefined && typeof latest.withdrawn !== 'boolean') {
+    errors.push(`${ctx}: latest.withdrawn must be a boolean`);
+  }
+  if (latest.withdrawnReason !== undefined && !isNonEmptyString(latest.withdrawnReason)) {
+    errors.push(`${ctx}: latest.withdrawnReason must be a non-empty string`);
+  }
+  if (latest.assetKind !== undefined && !VALID_ASSET_KINDS.has(latest.assetKind)) {
+    errors.push(`${ctx}: latest.assetKind "${latest.assetKind}" must be "zip" or "dll"`);
+  }
+  if (latest.heuristicAsset !== undefined && typeof latest.heuristicAsset !== 'boolean') {
+    errors.push(`${ctx}: latest.heuristicAsset must be a boolean`);
+  }
+  if (latest.releaseTitle !== undefined && typeof latest.releaseTitle !== 'string') {
+    errors.push(`${ctx}: latest.releaseTitle must be a string`);
+  }
   if (!isValidIsoTimestamp(latest.publishedAt)) {
     errors.push(`${ctx}: latest.publishedAt "${latest.publishedAt}" must be ISO-8601`);
   }
-  if (latest.assetName !== undefined && !isSafeAssetFilenameOrPattern(latest.assetName)) {
+  const canOmitAsset = allowMissingAsset && latest.withdrawn === true;
+  if (latest.assetName !== undefined && latest.assetName !== null && !isSafeAssetFilenameOrPattern(latest.assetName)) {
     errors.push(`${ctx}: latest.assetName "${latest.assetName}" is invalid`);
   }
-  if (!isValidHttpsUrl(latest.downloadUrl)) {
+  if (latest.downloadUrl !== undefined && latest.downloadUrl !== null) {
+    if (!isValidHttpsUrl(latest.downloadUrl)) {
+      errors.push(`${ctx}: latest.downloadUrl must be a valid https:// URL`);
+    }
+  } else if (!canOmitAsset) {
     errors.push(`${ctx}: latest.downloadUrl must be a valid https:// URL`);
   }
   if (latest.sizeBytes !== undefined && (!Number.isInteger(latest.sizeBytes) || latest.sizeBytes < 0)) {
@@ -444,7 +550,7 @@ function validateLatestReleaseRecord(latest, errors, ctx, { requireShaWhenPresen
     if (typeof latest.sha256 !== 'string' || !SHA256_RE.test(latest.sha256)) {
       errors.push(`${ctx}: latest.sha256 must be a 64-char hex string`);
     }
-  } else if (requireShaWhenPresent) {
+  } else if (requireShaWhenPresent && !canOmitAsset) {
     errors.push(`${ctx}: latest.sha256 is required when latest is non-null`);
   }
   for (const urlField of ['checksumAssetUrl', 'checksumUrl']) {
@@ -730,6 +836,71 @@ export function validateTaggedSnapshot(data, sourceLabel = 'tagged.json') {
       errors.push(`${ctx}: manifestSha256 must be a 64-char hex string`);
     }
     errors.push(...validatePluginManifest(repo.manifest, `${ctx}.manifest`));
+    if (repo.branches !== undefined) {
+      checkStringArray(repo.branches, 'branches', errors, ctx);
+    }
+    if (repo.defaultChannel !== undefined && (!isNonEmptyString(repo.defaultChannel) || !CHANNEL_ID_RE.test(repo.defaultChannel))) {
+      errors.push(`${ctx}: defaultChannel "${repo.defaultChannel}" must match ${CHANNEL_ID_RE}`);
+    }
+    if (repo.channels !== undefined) {
+      if (!Array.isArray(repo.channels)) {
+        errors.push(`${ctx}: channels must be an array`);
+      } else {
+        const seenChannels = new Set();
+        for (let cIdx = 0; cIdx < repo.channels.length; cIdx++) {
+          const ch = repo.channels[cIdx];
+          const chCtx = `${ctx}.channels[${cIdx}]`;
+          if (!isPlainObject(ch)) {
+            errors.push(`${chCtx}: must be an object`);
+            continue;
+          }
+          if (!isNonEmptyString(ch.id) || !CHANNEL_ID_RE.test(ch.id)) {
+            errors.push(`${chCtx}: id "${ch.id}" must match ${CHANNEL_ID_RE}`);
+          } else if (seenChannels.has(ch.id.toLowerCase())) {
+            errors.push(`${chCtx}: duplicate channel id "${ch.id}"`);
+          } else {
+            seenChannels.add(ch.id.toLowerCase());
+          }
+          if (ch.branch !== undefined && ch.branch !== null && !isNonEmptyString(ch.branch)) {
+            errors.push(`${chCtx}: branch must be null or a non-empty string`);
+          }
+          if (!VALID_CHANNEL_SOURCES.has(ch.source)) {
+            errors.push(`${chCtx}: source "${ch.source}" must be explicit|branch|fallback`);
+          }
+          if (ch.label !== undefined && !isNonEmptyString(ch.label)) {
+            errors.push(`${chCtx}: label must be a non-empty string`);
+          }
+          checkLocalizedMap(ch.labels, 'labels', errors, chCtx);
+          if (ch.defaultIncludePrerelease !== undefined && typeof ch.defaultIncludePrerelease !== 'boolean') {
+            errors.push(`${chCtx}: defaultIncludePrerelease must be a boolean`);
+          }
+          if (ch.hidden !== undefined && typeof ch.hidden !== 'boolean') {
+            errors.push(`${chCtx}: hidden must be a boolean`);
+          }
+          if (ch.archived !== undefined && typeof ch.archived !== 'boolean') {
+            errors.push(`${chCtx}: archived must be a boolean`);
+          }
+          if (ch.latestStable !== undefined) {
+            validateLatestReleaseRecord(ch.latestStable, errors, `${chCtx}.latestStable`, { requireShaWhenPresent: false });
+          }
+          if (ch.latestPrerelease !== undefined) {
+            validateLatestReleaseRecord(ch.latestPrerelease, errors, `${chCtx}.latestPrerelease`, { requireShaWhenPresent: false });
+          }
+        }
+      }
+    }
+    if (repo.releases !== undefined) {
+      if (!Array.isArray(repo.releases)) {
+        errors.push(`${ctx}: releases must be an array`);
+      } else {
+        for (let rIdx = 0; rIdx < repo.releases.length; rIdx++) {
+          validateLatestReleaseRecord(repo.releases[rIdx], errors, `${ctx}.releases[${rIdx}]`, {
+            requireShaWhenPresent: false,
+            allowMissingAsset: true,
+          });
+        }
+      }
+    }
     validateLatestReleaseRecord(repo.latestRelease, errors, ctx, { requireShaWhenPresent: false });
     if (repo.latestPrerelease !== undefined) {
       validateLatestReleaseRecord(repo.latestPrerelease, errors, `${ctx}.latestPrerelease`, { requireShaWhenPresent: false });
@@ -769,10 +940,10 @@ export function validateChangesSnapshot(data, sourceLabel = 'changes.json') {
         errors.push(`${ctx}: fullName "${item.fullName}" must be "owner/repo"`);
       }
       if (key === 'updated') {
-        if (item.previousVersion !== null && item.previousVersion !== undefined && !isValidSemVer(item.previousVersion)) {
+        if (item.previousVersion !== null && item.previousVersion !== undefined && !isNonEmptyString(item.previousVersion)) {
           errors.push(`${ctx}: previousVersion "${item.previousVersion}" is invalid`);
         }
-        if (item.currentVersion !== null && item.currentVersion !== undefined && !isValidSemVer(item.currentVersion)) {
+        if (item.currentVersion !== null && item.currentVersion !== undefined && !isNonEmptyString(item.currentVersion)) {
           errors.push(`${ctx}: currentVersion "${item.currentVersion}" is invalid`);
         }
       }

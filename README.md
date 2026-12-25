@@ -72,6 +72,10 @@ Key validation rules:
 - `kind` must be `"plugin"`, `"system-plugin"`, `"loader"`, or `"component"` (`systemPlugin` must be `true` only when `kind === "system-plugin"`).
 - For `"plugin"` and `"system-plugin"`, `install.layout` must be `"plugins-root"` and `install.entryDll` must be a pure `.dll` filename without path separators or traversal (`..`).
 - All URLs must use `https://`.
+- Optional multi-branch update channels (backwards-compatible):
+  - `release.defaultChannel`: default channel ID matching `^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$`.
+  - `release.assetPattern` / `release.prereleaseAssetPattern`: single safe pattern string or non-empty array of pattern strings; falls back to heuristic asset selection when omitted or unmatched.
+  - `release.channels[]`: explicit channel overrides with unique `id` and optional `branch`, `label`, `labels`, `tagPattern`, `includePrerelease`, `assetPattern`, `hidden`, and `archived`.
 
 ### 2. Enable GitHub Topic Auto-Discovery (Optional)
 

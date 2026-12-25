@@ -12,6 +12,36 @@ import {
 
 export const DISCOVERY_TOPICS = ['gakumas', 'gakumas-plugin', 'gakuloader-plugin'];
 
+const EPHEMERAL_BRANCH_PREFIXES = [
+  'pr/',
+  'wip/',
+  'docs/',
+  'doc/',
+  'feature/',
+  'feat/',
+  'fix/',
+  'hotfix/',
+  'codex/',
+  'review/',
+  'backup/',
+  'backup-',
+  'temp/',
+  'tmp/',
+  'chore/',
+  'test/',
+];
+
+const PRERELEASE_TAG_RE = /(?:^|[-_.+])(rc|beta|alpha|wip|test|pre|preview|nightly|canary)(?:[-_.0-9]|$)/i;
+const WITHDRAWN_TITLE_RE = /\[(?:已撤回|withdrawn|yanked)\]/i;
+const COMMIT_SHA_RE = /^[0-9a-f]{40}$/i;
+const SEMVER_PARSE_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+const HEURISTIC_EXCLUDE_ZIP_RE = /(?:source|src|desktop|all-in-one)/i;
+const SOURCE_ARCHIVE_URL_RE = /\/(?:archive\/refs|repository\/archive)\//i;
+const EXCLUDED_DIRECT_DLL_NAMES = new Set(['openxr_loader.dll', 'webview2loader.dll']);
+const MAX_SHA_LOOKUPS_PER_REPO = 5;
+const MAX_RELEASES_PER_CHANNEL = 5;
+const MAX_TOTAL_RELEASES = 20;
+
 function globToRegExp(pattern) {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   return new RegExp(`^${escaped}$`, 'i');
@@ -22,6 +52,160 @@ export function normalizeTagToSemVer(tagName) {
   const trimmed = tagName.trim();
   const stripped = trimmed.startsWith('v') || trimmed.startsWith('V') ? trimmed.slice(1) : trimmed;
   return isValidSemVer(stripped) ? stripped : null;
+}
+
+function parseSemVer(version) {
+  if (typeof version !== 'string') return null;
+  const match = SEMVER_PARSE_RE.exec(version.trim());
+  if (!match) return null;
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ? match[4].split('.') : [],
+  };
+}
+
+function compareSemVerDesc(aStr, bStr) {
+  const a = parseSemVer(aStr);
+  const b = parseSemVer(bStr);
+  if (!a || !b) return null;
+  if (a.major !== b.major) return b.major - a.major;
+  if (a.minor !== b.minor) return b.minor - a.minor;
+  if (a.patch !== b.patch) return b.patch - a.patch;
+
+  const aPre = a.prerelease;
+  const bPre = b.prerelease;
+  if (aPre.length === 0 && bPre.length === 0) return 0;
+  if (aPre.length === 0) return -1;
+  if (bPre.length === 0) return 1;
+
+  const len = Math.max(aPre.length, bPre.length);
+  for (let i = 0; i < len; i++) {
+    if (i >= aPre.length) return 1;
+    if (i >= bPre.length) return -1;
+    const ai = aPre[i];
+    const bi = bPre[i];
+    if (ai === bi) continue;
+    const aNum = /^\d+$/.test(ai);
+    const bNum = /^\d+$/.test(bi);
+    if (aNum && bNum) return Number(bi) - Number(ai);
+    if (aNum) return 1;
+    if (bNum) return -1;
+    return bi < ai ? -1 : 1;
+  }
+  return 0;
+}
+
+function matchesSimpleSemVerRange(version, range) {
+  if (typeof range !== 'string' || range.trim() === '' || range.trim() === '*') return true;
+  const v = parseSemVer(version);
+  if (!v) return false;
+  const orBranches = range.trim().split('||');
+  for (const branch of orBranches) {
+    const tokens = branch.trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+    let allOk = true;
+    for (const tok of tokens) {
+      if (tok === '*') continue;
+      const m = /^(>=|<=|!=|>|<|=|~|\^)?(.+)$/.exec(tok);
+      if (!m) {
+        allOk = false;
+        break;
+      }
+      const op = m[1] || '=';
+      const target = m[2];
+      const cmpDesc = compareSemVerDesc(version, target);
+      if (cmpDesc === null) {
+        allOk = false;
+        break;
+      }
+      // cmpDesc < 0 means version > target
+      const cmp = -cmpDesc;
+      const t = parseSemVer(target);
+      if (op === '=' && cmp !== 0) allOk = false;
+      else if (op === '!=' && cmp === 0) allOk = false;
+      else if (op === '>' && !(cmp > 0)) allOk = false;
+      else if (op === '>=' && !(cmp >= 0)) allOk = false;
+      else if (op === '<' && !(cmp < 0)) allOk = false;
+      else if (op === '<=' && !(cmp <= 0)) allOk = false;
+      else if (op === '~') {
+        allOk = cmp >= 0 && v.major === t.major && v.minor === t.minor;
+      } else if (op === '^') {
+        if (cmp < 0) allOk = false;
+        else if (t.major > 0) allOk = v.major === t.major;
+        else if (t.minor > 0) allOk = v.major === 0 && v.minor === t.minor;
+        else allOk = v.major === 0 && v.minor === 0 && v.patch === t.patch;
+      }
+      if (!allOk) break;
+    }
+    if (allOk) return true;
+  }
+  return false;
+}
+
+export function isEphemeralBranch(branchName) {
+  if (typeof branchName !== 'string') return true;
+  const trimmed = branchName.trim().toLowerCase();
+  if (!trimmed) return true;
+  return EPHEMERAL_BRANCH_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
+}
+
+export function isPrereleaseTagHeuristic(tagName) {
+  if (typeof tagName !== 'string') return false;
+  return PRERELEASE_TAG_RE.test(tagName.trim());
+}
+
+function getReleaseTitle(release) {
+  if (!release) return '';
+  if (typeof release.name === 'string') return release.name;
+  if (typeof release.title === 'string') return release.title;
+  return '';
+}
+
+function findMatchingWithdrawnEntry(release, withdrawnEntries = [], pluginId = null) {
+  if (!release || !Array.isArray(withdrawnEntries) || withdrawnEntries.length === 0) return null;
+  const semver = normalizeTagToSemVer(release.tag_name);
+  for (const entry of withdrawnEntries) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.id && pluginId && entry.id !== pluginId) continue;
+    if (entry.id && !pluginId) continue;
+    if (typeof entry.tag === 'string' && entry.tag === release.tag_name) return entry;
+    if (entry.affectedVersions === undefined || entry.affectedVersions.trim() === '*') return entry;
+    if (semver && matchesSimpleSemVerRange(semver, entry.affectedVersions)) return entry;
+  }
+  return null;
+}
+
+export function isWithdrawnRelease(release, withdrawnEntries = [], pluginId = null) {
+  if (!release) return false;
+  if (WITHDRAWN_TITLE_RE.test(getReleaseTitle(release))) return true;
+  return findMatchingWithdrawnEntry(release, withdrawnEntries, pluginId) !== null;
+}
+
+function getWithdrawnReason(release, withdrawnEntries = [], pluginId = null) {
+  const title = getReleaseTitle(release).trim();
+  const entry = findMatchingWithdrawnEntry(release, withdrawnEntries, pluginId);
+  if (entry?.reason) return entry.reason;
+  if (WITHDRAWN_TITLE_RE.test(title)) return title;
+  return undefined;
+}
+
+export function compareReleaseRecords(a, b) {
+  const semverCmp = compareSemVerDesc(a?.version, b?.version);
+  if (semverCmp !== null && semverCmp !== 0) return semverCmp;
+
+  const aTime = Date.parse(a?.publishedAt ?? '');
+  const bTime = Date.parse(b?.publishedAt ?? '');
+  const aValid = !Number.isNaN(aTime);
+  const bValid = !Number.isNaN(bTime);
+  if (aValid && bValid && aTime !== bTime) return bTime - aTime;
+  if (aValid !== bValid) return bValid ? 1 : -1;
+
+  const aTag = typeof a?.tag === 'string' ? a.tag : '';
+  const bTag = typeof b?.tag === 'string' ? b.tag : '';
+  if (aTag === bTag) return 0;
+  return bTag < aTag ? -1 : 1;
 }
 
 export function parseSha256Sums(sumsText, targetAssetName) {
@@ -39,58 +223,372 @@ export function parseSha256Sums(sumsText, targetAssetName) {
   return null;
 }
 
+function parseChecksumText(sumsText, targetAssetName, checksumAssetName) {
+  if (typeof sumsText !== 'string') return null;
+  const parsed = parseSha256Sums(sumsText, targetAssetName);
+  if (parsed) return parsed;
+  if (typeof checksumAssetName === 'string' && checksumAssetName.toLowerCase().endsWith('.sha256')) {
+    const trimmed = sumsText.trim();
+    if (/^[0-9a-fA-F]{64}$/.test(trimmed)) return trimmed.toLowerCase();
+  }
+  return null;
+}
+
 function extractDigestSha256(asset) {
   if (!asset || typeof asset.digest !== 'string') return null;
   const match = /^sha256:([0-9a-fA-F]{64})$/i.exec(asset.digest.trim());
   return match ? match[1].toLowerCase() : null;
 }
 
-async function resolveReleaseRecord(release, manifest, fetchText) {
-  if (!release || release.draft) return null;
-  const version = normalizeTagToSemVer(release.tag_name);
-  if (!version) return null;
+function normalizePatternList(raw) {
+  if (typeof raw === 'string' && raw.trim().length > 0) return [raw.trim()];
+  if (Array.isArray(raw)) return raw.filter((p) => typeof p === 'string' && p.trim().length > 0).map((p) => p.trim());
+  return [];
+}
 
-  const assets = Array.isArray(release.assets) ? release.assets : [];
-  const patternStr = release.prerelease
-    ? (manifest.release?.prereleaseAssetPattern ?? manifest.release?.assetPattern)
-    : manifest.release?.assetPattern;
-  if (!patternStr) return null;
+function isSourceArchiveAsset(asset) {
+  if (!asset || typeof asset.browser_download_url !== 'string') return true;
+  return SOURCE_ARCHIVE_URL_RE.test(asset.browser_download_url);
+}
 
-  const pattern = globToRegExp(patternStr);
-  const matchingAssets = assets.filter((a) => a && typeof a.name === 'string' && pattern.test(a.name));
-  const prefersStandalone = !/all-in-one/i.test(patternStr);
-  const matchedAsset =
-    (prefersStandalone ? matchingAssets.find((a) => !/all-in-one/i.test(a.name)) : null) ??
-    matchingAssets[0] ??
-    null;
-  if (!matchedAsset) return null;
+export function selectReleaseAsset(release, manifest, channelConfig = null) {
+  const assets = Array.isArray(release?.assets) ? release.assets : [];
+  const usableAssets = assets.filter(
+    (a) => a && typeof a.name === 'string' && a.name.trim().length > 0 && !isSourceArchiveAsset(a)
+  );
+  if (usableAssets.length === 0) return null;
 
-  const checksumName = manifest.release?.checksumAsset ?? 'SHA256SUMS.txt';
-  const checksumAsset = assets.find((a) => a && a.name === checksumName) ?? null;
+  const effectivePrerelease = Boolean(release?.prerelease) || isPrereleaseTagHeuristic(release?.tag_name);
+  const rawPatternSource =
+    channelConfig?.assetPattern !== undefined
+      ? channelConfig.assetPattern
+      : effectivePrerelease
+        ? (manifest?.release?.prereleaseAssetPattern ?? manifest?.release?.assetPattern)
+        : manifest?.release?.assetPattern;
+  const patterns = normalizePatternList(rawPatternSource);
 
-  let sha256 = extractDigestSha256(matchedAsset);
-  if (!sha256 && checksumAsset?.browser_download_url && fetchText) {
-    try {
-      const sumsText = await fetchText(checksumAsset.browser_download_url);
-      if (sumsText) {
-        sha256 = parseSha256Sums(sumsText, matchedAsset.name);
+  let matchedAsset = null;
+  let heuristicAsset = false;
+
+  for (const patternStr of patterns) {
+    const pattern = globToRegExp(patternStr);
+    const matchingAssets = usableAssets.filter((a) => pattern.test(a.name));
+    if (matchingAssets.length === 0) continue;
+    const prefersStandalone = !/all-in-one/i.test(patternStr);
+    matchedAsset =
+      (prefersStandalone ? matchingAssets.find((a) => !/all-in-one/i.test(a.name)) : null) ??
+      matchingAssets[0];
+    heuristicAsset = false;
+    break;
+  }
+
+  if (!matchedAsset) {
+    const zipCandidates = usableAssets.filter(
+      (a) => a.name.toLowerCase().endsWith('.zip') && !HEURISTIC_EXCLUDE_ZIP_RE.test(a.name)
+    );
+    if (zipCandidates.length > 0) {
+      matchedAsset =
+        zipCandidates.find((a) => /plugin/i.test(a.name)) ??
+        zipCandidates.find((a) => /minimal/i.test(a.name)) ??
+        zipCandidates.find((a) => /(?:win-x64|win64|windows)/i.test(a.name)) ??
+        (zipCandidates.length === 1 ? zipCandidates[0] : null);
+    }
+
+    if (!matchedAsset) {
+      const dllCandidates = usableAssets.filter((a) => {
+        const lower = a.name.toLowerCase();
+        if (!lower.endsWith('.dll')) return false;
+        if (EXCLUDED_DIRECT_DLL_NAMES.has(lower)) return false;
+        if (/cleanlegacy/i.test(a.name)) return false;
+        return true;
+      });
+      if (dllCandidates.length > 0) {
+        const entryDll = manifest?.install?.entryDll?.toLowerCase();
+        matchedAsset =
+          (entryDll ? dllCandidates.find((a) => a.name.toLowerCase() === entryDll) : null) ??
+          (dllCandidates.length === 1 ? dllCandidates[0] : dllCandidates[0]);
       }
-    } catch {
-      // Non-fatal: release record remains valid without sha256 when checksum asset is unreachable.
+    }
+
+    if (matchedAsset) {
+      heuristicAsset = true;
     }
   }
 
+  if (!matchedAsset) return null;
+
+  const checksumName = manifest?.release?.checksumAsset ?? 'SHA256SUMS.txt';
+  const checksumAsset =
+    assets.find((a) => a && a.name === checksumName && !isSourceArchiveAsset(a)) ??
+    assets.find((a) => a && a.name === `${matchedAsset.name}.sha256` && !isSourceArchiveAsset(a)) ??
+    null;
+
   return {
-    tag: release.tag_name,
-    version,
-    prerelease: Boolean(release.prerelease),
-    publishedAt: release.published_at || release.created_at,
-    assetName: matchedAsset.name,
-    downloadUrl: matchedAsset.browser_download_url,
-    sizeBytes: Number.isInteger(matchedAsset.size) ? matchedAsset.size : 0,
-    ...(sha256 ? { sha256 } : {}),
-    ...(checksumAsset?.browser_download_url ? { checksumAssetUrl: checksumAsset.browser_download_url } : {}),
+    asset: matchedAsset,
+    assetKind: matchedAsset.name.toLowerCase().endsWith('.dll') ? 'dll' : 'zip',
+    heuristicAsset,
+    checksumAsset,
   };
+}
+
+function normalizeBranchNames(raw) {
+  if (!raw) return [];
+  const list = Array.isArray(raw) ? raw : [raw];
+  const out = [];
+  const seen = new Set();
+  for (const item of list) {
+    const name = typeof item === 'string' ? item.trim() : (typeof item?.name === 'string' ? item.name.trim() : '');
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push(name);
+  }
+  return out;
+}
+
+function getCommitBranchList(commitBranches, sha) {
+  if (!commitBranches || !sha) return [];
+  const raw = commitBranches[sha] ?? commitBranches[sha.toLowerCase()];
+  return normalizeBranchNames(raw);
+}
+
+function matchesExplicitRule(rule, release, resolvedCommitBranches) {
+  const hasTag = typeof rule?.tagPattern === 'string' && rule.tagPattern.length > 0;
+  const hasBranch = typeof rule?.branch === 'string' && rule.branch.length > 0;
+  if (!hasTag && !hasBranch) return false;
+  const tagOk = hasTag ? globToRegExp(rule.tagPattern).test(release.tag_name) : true;
+  if (!tagOk) return false;
+  if (!hasBranch) return true;
+  const target = typeof release.target_commitish === 'string' ? release.target_commitish.trim() : '';
+  return target === rule.branch || resolvedCommitBranches.includes(rule.branch);
+}
+
+export function classifyReleasesIntoChannels({
+  releases = [],
+  manifest,
+  defaultBranch = 'main',
+  branches = [],
+  commitBranches = {},
+  withdrawnEntries = [],
+}) {
+  const explicitRules = Array.isArray(manifest?.release?.channels) ? manifest.release.channels : [];
+  const nonEphemeralBranches = normalizeBranchNames(branches).filter((b) => !isEphemeralBranch(b));
+  const branchSet = new Set(nonEphemeralBranches);
+  const explicitById = new Map();
+  for (const rule of explicitRules) {
+    if (rule?.id) explicitById.set(rule.id, rule);
+  }
+
+  const defaultChannel = manifest?.release?.defaultChannel || defaultBranch || 'main';
+  const channelBuckets = new Map();
+
+  const ensureBucket = (id, source, branchName = null) => {
+    let bucket = channelBuckets.get(id);
+    if (!bucket) {
+      const explicitCfg = explicitById.get(id) ?? null;
+      bucket = {
+        id,
+        branch: explicitCfg?.branch ?? branchName ?? (branchSet.has(id) ? id : null),
+        source: explicitCfg ? 'explicit' : source,
+        config: explicitCfg,
+        records: [],
+      };
+      channelBuckets.set(id, bucket);
+    } else if (bucket.source === 'fallback' && source !== 'fallback') {
+      bucket.source = source;
+      if (!bucket.branch && branchName) bucket.branch = branchName;
+    }
+    return bucket;
+  };
+
+  for (const rule of explicitRules) {
+    if (rule?.id) {
+      ensureBucket(rule.id, 'explicit', rule.branch ?? null);
+    }
+  }
+
+  for (const rel of releases) {
+    if (!rel || rel.draft || typeof rel.tag_name !== 'string' || rel.tag_name.trim().length === 0) continue;
+
+    const target = typeof rel.target_commitish === 'string' ? rel.target_commitish.trim() : '';
+    const isSha = COMMIT_SHA_RE.test(target);
+    const resolvedCommitBranches = isSha
+      ? getCommitBranchList(commitBranches, target).filter((b) => !isEphemeralBranch(b))
+      : [];
+
+    let channelId = null;
+    let source = null;
+    let branchName = null;
+    let channelConfig = null;
+
+    // 1. Explicit release.channels[] rule matching tagPattern or branch wins.
+    const matchedRule = explicitRules.find((rule) => matchesExplicitRule(rule, rel, resolvedCommitBranches));
+    if (matchedRule) {
+      channelId = matchedRule.id;
+      source = 'explicit';
+      branchName = matchedRule.branch ?? (resolvedCommitBranches[0] || (!isSha && branchSet.has(target) ? target : null));
+      channelConfig = matchedRule;
+    } else if (target && !isSha) {
+      // 2. target_commitish matches an existing non-ephemeral branch.
+      if (branchSet.has(target) || (branchSet.size === 0 && target === defaultBranch && !isEphemeralBranch(target))) {
+        channelId = target;
+        source = 'branch';
+        branchName = target;
+      } else {
+        // 4. Ephemeral or deleted branch name: omit from auto channels.
+        continue;
+      }
+    } else if (isSha) {
+      // 3. 40-char hex SHA: use resolved non-ephemeral branch if available, else fall back.
+      const branchHit =
+        resolvedCommitBranches.find((b) => branchSet.has(b)) ??
+        resolvedCommitBranches[0] ??
+        null;
+      if (branchHit) {
+        channelId = branchHit;
+        source = 'branch';
+        branchName = branchHit;
+      } else {
+        channelId = defaultChannel;
+        source = branchSet.has(defaultChannel) ? 'branch' : 'fallback';
+        branchName = branchSet.has(defaultChannel) ? defaultChannel : defaultBranch;
+      }
+    } else {
+      channelId = defaultChannel;
+      source = branchSet.has(defaultChannel) ? 'branch' : 'fallback';
+      branchName = branchSet.has(defaultChannel) ? defaultChannel : defaultBranch;
+    }
+
+    const effectivePrerelease = Boolean(rel.prerelease) || isPrereleaseTagHeuristic(rel.tag_name);
+    const withdrawn = isWithdrawnRelease(rel, withdrawnEntries, manifest?.id);
+    const withdrawnReason = withdrawn ? getWithdrawnReason(rel, withdrawnEntries, manifest?.id) : undefined;
+    const selected = selectReleaseAsset(rel, manifest, channelConfig);
+
+    if (!selected && !withdrawn) continue;
+
+    const releaseTitle = getReleaseTitle(rel).trim();
+    const version = normalizeTagToSemVer(rel.tag_name) ?? rel.tag_name.trim();
+    const sha256 = selected ? extractDigestSha256(selected.asset) : null;
+
+    const record = {
+      tag: rel.tag_name,
+      version,
+      prerelease: Boolean(rel.prerelease),
+      effectivePrerelease,
+      publishedAt: rel.published_at || rel.created_at,
+      channel: channelId,
+      ...(target ? { targetCommitish: target } : {}),
+      ...(releaseTitle ? { releaseTitle } : {}),
+      ...(withdrawn ? { withdrawn: true, ...(withdrawnReason ? { withdrawnReason } : {}) } : {}),
+      ...(selected ? {
+        assetName: selected.asset.name,
+        downloadUrl: selected.asset.browser_download_url,
+        sizeBytes: Number.isInteger(selected.asset.size) ? selected.asset.size : 0,
+        assetKind: selected.assetKind,
+        heuristicAsset: selected.heuristicAsset,
+        ...(sha256 ? { sha256 } : {}),
+        ...(selected.checksumAsset?.browser_download_url ? { checksumAssetUrl: selected.checksumAsset.browser_download_url } : {}),
+      } : {}),
+    };
+
+    const bucket = ensureBucket(channelId, source, branchName);
+    bucket.records.push(record);
+    // Attach checksum asset name internally? Keep public object clean; infer sidecar via URL when fetching.
+  }
+
+  const orderedBuckets = [...channelBuckets.values()].sort((a, b) => {
+    const aDef = a.id === defaultChannel ? 0 : 1;
+    const bDef = b.id === defaultChannel ? 0 : 1;
+    if (aDef !== bDef) return aDef - bDef;
+    const order = { explicit: 0, branch: 1, fallback: 2 };
+    if (order[a.source] !== order[b.source]) return order[a.source] - order[b.source];
+    if (a.source === 'explicit') return 0;
+    return a.id.localeCompare(b.id, 'en');
+  });
+
+  const channels = [];
+  const allKeptReleases = [];
+
+  for (const bucket of orderedBuckets) {
+    const sortedRecords = [...bucket.records].sort(compareReleaseRecords);
+    const usable = sortedRecords.filter((r) => !r.withdrawn && Boolean(r.downloadUrl));
+    const withdrawnRecs = sortedRecords.filter((r) => r.withdrawn);
+
+    const latestStable = usable.find((r) => !r.effectivePrerelease) ?? null;
+    const latestPrerelease = usable.find((r) => r.effectivePrerelease) ?? null;
+
+    const keptUsable = usable.slice(0, MAX_RELEASES_PER_CHANNEL);
+    allKeptReleases.push(...keptUsable, ...withdrawnRecs);
+
+    const isDefault = bucket.id === defaultChannel;
+    const defaultIncludePrerelease =
+      typeof bucket.config?.includePrerelease === 'boolean'
+        ? bucket.config.includePrerelease
+        : !isDefault;
+
+    const summary = {
+      id: bucket.id,
+      branch: bucket.branch,
+      source: bucket.source,
+      ...(bucket.config?.label ? { label: bucket.config.label } : {}),
+      ...(bucket.config?.labels ? { labels: bucket.config.labels } : {}),
+      defaultIncludePrerelease,
+      ...(typeof bucket.config?.hidden === 'boolean' ? { hidden: bucket.config.hidden } : {}),
+      ...(typeof bucket.config?.archived === 'boolean' ? { archived: bucket.config.archived } : {}),
+      latestStable,
+      latestPrerelease,
+    };
+    channels.push(summary);
+  }
+
+  const finalReleases = allKeptReleases.sort(compareReleaseRecords).slice(0, MAX_TOTAL_RELEASES);
+
+  const defaultSummary = channels.find((c) => c.id === defaultChannel) ?? null;
+  const latestRelease = defaultSummary?.latestStable ?? null;
+  let latestPrerelease = defaultSummary?.latestPrerelease ?? null;
+  if (!latestPrerelease) {
+    const fallbackPrereleases = channels
+      .filter((c) => c.id !== defaultChannel && c.latestPrerelease)
+      .map((c) => c.latestPrerelease)
+      .sort(compareReleaseRecords);
+    latestPrerelease = fallbackPrereleases[0] ?? null;
+  }
+
+  return {
+    branches: nonEphemeralBranches,
+    defaultChannel,
+    channels,
+    releases: finalReleases,
+    latestRelease,
+    latestPrerelease,
+  };
+}
+
+async function enrichReleaseChecksum(record, fetchText, checksumCache) {
+  if (!record || record.sha256 || !record.checksumAssetUrl || !fetchText) return;
+  const url = record.checksumAssetUrl;
+  let sumsText;
+  if (checksumCache.has(url)) {
+    sumsText = checksumCache.get(url);
+  } else {
+    try {
+      sumsText = await fetchText(url);
+    } catch {
+      sumsText = null;
+    }
+    checksumCache.set(url, sumsText);
+  }
+  if (!sumsText) return;
+  const checksumName = (() => {
+    try {
+      return path.posix.basename(new URL(url).pathname);
+    } catch {
+      return '';
+    }
+  })();
+  const sha256 = parseChecksumText(sumsText, record.assetName, checksumName);
+  if (sha256) {
+    record.sha256 = sha256;
+  }
 }
 
 export function computeChangesSnapshot(previousTagged, currentTagged) {
@@ -177,6 +675,14 @@ function createOfflineProvider(fixtureData) {
     async fetchReleases(repo) {
       return fixtureData.releases?.[repo.full_name] ?? [];
     },
+    async fetchBranches(repo) {
+      return fixtureData.branches?.[repo.full_name] ?? [];
+    },
+    async fetchBranchForCommit(repo, sha) {
+      const map = fixtureData.commitBranches?.[repo.full_name];
+      if (!map) return null;
+      return map[sha] ?? map[sha.toLowerCase()] ?? null;
+    },
     async fetchText(url) {
       return fixtureData.textAssets?.[url] ?? null;
     },
@@ -235,9 +741,20 @@ function createGitHubProvider(token) {
       return res.text();
     },
     async fetchReleases(repo) {
-      const url = `https://api.github.com/repos/${repo.full_name}/releases?per_page=10`;
+      const url = `https://api.github.com/repos/${repo.full_name}/releases?per_page=30`;
       const data = await fetchJson(url);
       return Array.isArray(data) ? data : [];
+    },
+    async fetchBranches(repo) {
+      const url = `https://api.github.com/repos/${repo.full_name}/branches?per_page=100`;
+      const data = await fetchJson(url);
+      return Array.isArray(data) ? data.map((b) => b?.name).filter(Boolean) : [];
+    },
+    async fetchBranchForCommit(repo, sha) {
+      if (!sha) return null;
+      const url = `https://api.github.com/repos/${repo.full_name}/commits/${encodeURIComponent(sha)}/branches-where-head`;
+      const data = await fetchJson(url);
+      return Array.isArray(data) ? data.map((b) => b?.name).filter(Boolean) : [];
     },
     async fetchText(url) {
       const parsed = new URL(url);
@@ -260,7 +777,13 @@ function createGitHubProvider(token) {
   };
 }
 
-export async function runCrawl({ provider, topics = DISCOVERY_TOPICS, previousTagged = null, logger = console }) {
+export async function runCrawl({
+  provider,
+  topics = DISCOVERY_TOPICS,
+  previousTagged = null,
+  withdrawnEntries = [],
+  logger = console,
+}) {
   const repoMap = new Map();
   const prevAddedAt = new Map();
   for (const prevRepo of previousTagged?.repositories ?? []) {
@@ -312,19 +835,71 @@ export async function runCrawl({ provider, topics = DISCOVERY_TOPICS, previousTa
     }
 
     const manifestSha256 = crypto.createHash('sha256').update(rawManifest, 'utf8').digest('hex');
+    const defaultBranch = repo.default_branch || 'main';
     const releases = await provider.fetchReleases(repo);
 
-    let latestRelease = null;
-    let latestPrerelease = null;
-    for (const rel of releases) {
-      if (!rel || rel.draft) continue;
-      if (!rel.prerelease && !latestRelease) {
-        latestRelease = await resolveReleaseRecord(rel, manifest, provider.fetchText);
-      } else if (rel.prerelease && !latestPrerelease) {
-        latestPrerelease = await resolveReleaseRecord(rel, manifest, provider.fetchText);
+    let rawBranches = [];
+    if (typeof provider.fetchBranches === 'function') {
+      try {
+        rawBranches = await provider.fetchBranches(repo);
+      } catch {
+        rawBranches = [];
       }
-      if (latestRelease && latestPrerelease) break;
     }
+    const nonEphemeralBranches = normalizeBranchNames(rawBranches).filter((b) => !isEphemeralBranch(b));
+
+    const explicitRules = Array.isArray(manifest?.release?.channels) ? manifest.release.channels : [];
+    const commitBranches = {};
+    let shaLookups = 0;
+    if (typeof provider.fetchBranchForCommit === 'function') {
+      for (const rel of releases) {
+        if (!rel || rel.draft) continue;
+        const target = typeof rel.target_commitish === 'string' ? rel.target_commitish.trim() : '';
+        if (!COMMIT_SHA_RE.test(target)) continue;
+        const shaKey = target.toLowerCase();
+        if (commitBranches[shaKey] !== undefined) continue;
+        const alreadyMatchedByTagOnly = explicitRules.some(
+          (r) => typeof r?.tagPattern === 'string' && !r.branch && globToRegExp(r.tagPattern).test(rel.tag_name)
+        );
+        if (alreadyMatchedByTagOnly) continue;
+        if (shaLookups >= MAX_SHA_LOOKUPS_PER_REPO) break;
+        shaLookups += 1;
+        try {
+          const hit = await provider.fetchBranchForCommit(repo, target);
+          if (hit) {
+            commitBranches[shaKey] = hit;
+            commitBranches[target] = hit;
+          } else {
+            commitBranches[shaKey] = [];
+          }
+        } catch {
+          commitBranches[shaKey] = [];
+        }
+      }
+    }
+
+    const classified = classifyReleasesIntoChannels({
+      releases,
+      manifest,
+      defaultBranch,
+      branches: nonEphemeralBranches,
+      commitBranches,
+      withdrawnEntries,
+    });
+
+    const checksumCache = new Map();
+    const headRecords = new Set();
+    if (classified.latestRelease) headRecords.add(classified.latestRelease);
+    if (classified.latestPrerelease) headRecords.add(classified.latestPrerelease);
+    for (const ch of classified.channels) {
+      if (ch.latestStable) headRecords.add(ch.latestStable);
+      if (ch.latestPrerelease) headRecords.add(ch.latestPrerelease);
+    }
+    for (const rec of headRecords) {
+      await enrichReleaseChecksum(rec, provider.fetchText, checksumCache);
+    }
+
+    const { latestRelease, latestPrerelease } = classified;
 
     const repoTopics = Array.isArray(repo.topics) && repo.topics.length > 0
       ? [...new Set(repo.topics.filter((t) => topics.includes(t)).concat([...matchedTopics]))]
@@ -358,7 +933,7 @@ export async function runCrawl({ provider, topics = DISCOVERY_TOPICS, previousTa
     repositories.push({
       fullName: repo.full_name,
       repositoryUrl: repo.html_url || `https://github.com/${repo.full_name}`,
-      defaultBranch: repo.default_branch || 'main',
+      defaultBranch,
       topics: repoTopics,
       stars: Number.isInteger(repo.stargazers_count) ? repo.stargazers_count : 0,
       pushedAt: repo.pushed_at || provider.generatedAt,
@@ -366,6 +941,10 @@ export async function runCrawl({ provider, topics = DISCOVERY_TOPICS, previousTa
       ...(ownerProfile ? { owner: ownerProfile } : {}),
       manifestSha256,
       manifest,
+      branches: classified.branches,
+      defaultChannel: classified.defaultChannel,
+      channels: classified.channels,
+      releases: classified.releases,
       latestRelease,
       ...(latestPrerelease ? { latestPrerelease } : {}),
     });
@@ -400,6 +979,7 @@ function parseArgs(argv) {
     fixtures: null,
     outDir: process.cwd(),
     previousTagged: null,
+    withdrawn: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -411,6 +991,8 @@ function parseArgs(argv) {
       opts.outDir = argv[++i];
     } else if (arg === '--previous-tagged') {
       opts.previousTagged = argv[++i];
+    } else if (arg === '--withdrawn') {
+      opts.withdrawn = argv[++i];
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
@@ -436,7 +1018,20 @@ async function main() {
     previousTagged = JSON.parse(fs.readFileSync(path.resolve(opts.previousTagged), 'utf8'));
   }
 
-  const { tagged, changes, skipped } = await runCrawl({ provider, previousTagged });
+  let withdrawnEntries = [];
+  const withdrawnPath = opts.withdrawn ? path.resolve(opts.withdrawn) : null;
+  if (withdrawnPath && fs.existsSync(withdrawnPath)) {
+    const withdrawnData = JSON.parse(fs.readFileSync(withdrawnPath, 'utf8'));
+    withdrawnEntries = Array.isArray(withdrawnData?.entries) ? withdrawnData.entries : [];
+  } else if (!opts.offline) {
+    const defaultWithdrawnPath = path.resolve(process.cwd(), 'withdrawn.json');
+    if (fs.existsSync(defaultWithdrawnPath)) {
+      const withdrawnData = JSON.parse(fs.readFileSync(defaultWithdrawnPath, 'utf8'));
+      withdrawnEntries = Array.isArray(withdrawnData?.entries) ? withdrawnData.entries : [];
+    }
+  }
+
+  const { tagged, changes, skipped } = await runCrawl({ provider, previousTagged, withdrawnEntries });
   const outDir = path.resolve(opts.outDir);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'tagged.json'), JSON.stringify(tagged, null, 2) + '\n', 'utf8');
