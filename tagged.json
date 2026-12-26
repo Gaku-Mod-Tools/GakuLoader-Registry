@@ -1,0 +1,1900 @@
+{
+  "schema": "gakuloader-tagged/1",
+  "generatedAt": "2026-12-26T12:07:59.621Z",
+  "topics": [
+    "gakumas",
+    "gakumas-plugin",
+    "gakuloader-plugin"
+  ],
+  "repositories": [
+    {
+      "fullName": "crested-ezios/GakuAudio",
+      "repositoryUrl": "https://github.com/crested-ezios/GakuAudio",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 0,
+      "pushedAt": "2026-12-10T07:39:21Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "crested-ezios",
+        "displayName": "Exios",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/39008359?v=4",
+        "profileUrl": "https://github.com/crested-ezios"
+      },
+      "manifestSha256": "7526e55b4fdcb6e7de4ba6c4975165ef8aac1c71dc7fb95077c297789a61acaf",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "gakuaudio",
+        "kind": "plugin",
+        "systemPlugin": false,
+        "name": "GakuAudio",
+        "summary": "Native multi-format audio decoder, spatial DSP graph, and offline WAV renderer for GakuLoader.",
+        "localizedSummaries": {
+          "en": "Native multi-format audio decoder, spatial DSP graph, and offline WAV renderer for GakuLoader.",
+          "zh-Hans": "面向 GakuLoader 的原生多格式音频解码器、空间 DSP 处理图与离线 WAV 渲染插件。",
+          "zh-Hant": "面向 GakuLoader 的原生多格式音訊解碼器、空間 DSP 處理圖與離線 WAV 渲染外掛。",
+          "ja": "GakuLoader 向けのネイティブ多形式オーディオデコーダー、空間 DSP グラフおよびオフライン WAV レンダラープラグイン。"
+        },
+        "localizedReadmes": {
+          "zh-CN": "README.md",
+          "en": "README.en.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "MIT",
+        "categories": [
+          "audio"
+        ],
+        "tags": [
+          "audio",
+          "dsp",
+          "wav",
+          "decoder"
+        ],
+        "links": {
+          "repository": "https://github.com/crested-ezios/GakuAudio",
+          "issues": "https://github.com/crested-ezios/GakuAudio/issues",
+          "homepage": "https://github.com/crested-ezios/GakuAudio"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        "dependencies": [],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "GakuAudio-*-win-x64.zip",
+          "prereleaseAssetPattern": "GakuAudio-*-win-x64.zip"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "GakuAudio.dll",
+          "auxiliaryDlls": [],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v0.2.0",
+            "version": "0.2.0",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-04T09:22:15Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuAudio v0.2.0",
+            "assetName": "GakuAudio-v0.2.0-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/GakuAudio/releases/download/v0.2.0/GakuAudio-v0.2.0-win-x64.zip",
+            "sizeBytes": 440852,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "521ee40bf9c631da5de16df684f18d4f8a26c02431c20033fb819c79dac7754a",
+            "checksumAssetUrl": "https://github.com/crested-ezios/GakuAudio/releases/download/v0.2.0/SHA256SUMS.txt",
+            "entryDllSha256": "cc7feacd12382a7255575b46e63057ebb7949dce639be521029a7242deab0eea",
+            "entryDllName": "GakuAudio.dll",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v0.2.0",
+          "version": "0.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-04T09:22:15Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuAudio v0.2.0",
+          "assetName": "GakuAudio-v0.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuAudio/releases/download/v0.2.0/GakuAudio-v0.2.0-win-x64.zip",
+          "sizeBytes": 440852,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "521ee40bf9c631da5de16df684f18d4f8a26c02431c20033fb819c79dac7754a",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuAudio/releases/download/v0.2.0/SHA256SUMS.txt",
+          "entryDllSha256": "cc7feacd12382a7255575b46e63057ebb7949dce639be521029a7242deab0eea",
+          "entryDllName": "GakuAudio.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.1.0",
+          "version": "0.1.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-23T15:33:04Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuAudio v0.1.0",
+          "assetName": "GakuAudio-v0.1.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuAudio/releases/download/v0.1.0/GakuAudio-v0.1.0-win-x64.zip",
+          "sizeBytes": 437832,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "558096ea81b47f90041b9c1986b243b4c455b5e7cbd4c37be1417d1b290e5775",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "28073c43f1436ba28bf28c32e2da59b7937c34a5ac863d9ec22ff20c4eae58a2",
+          "entryDllName": "GakuAudio.dll"
+        }
+      ],
+      "latestRelease": {
+        "tag": "v0.2.0",
+        "version": "0.2.0",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-04T09:22:15Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuAudio v0.2.0",
+        "assetName": "GakuAudio-v0.2.0-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/GakuAudio/releases/download/v0.2.0/GakuAudio-v0.2.0-win-x64.zip",
+        "sizeBytes": 440852,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "521ee40bf9c631da5de16df684f18d4f8a26c02431c20033fb819c79dac7754a",
+        "checksumAssetUrl": "https://github.com/crested-ezios/GakuAudio/releases/download/v0.2.0/SHA256SUMS.txt",
+        "entryDllSha256": "cc7feacd12382a7255575b46e63057ebb7949dce639be521029a7242deab0eea",
+        "entryDllName": "GakuAudio.dll",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "crested-ezios/GakuAutoTools",
+      "repositoryUrl": "https://github.com/crested-ezios/GakuAutoTools",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 1,
+      "pushedAt": "2026-12-14T12:26:03Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "crested-ezios",
+        "displayName": "Exios",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/39008359?v=4",
+        "profileUrl": "https://github.com/crested-ezios"
+      },
+      "manifestSha256": "e644f7079635127f882eb864e1d4111defd97b10cd8f6eb449f7b9d38d2e8b5f",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "gaku.autotools",
+        "kind": "plugin",
+        "systemPlugin": false,
+        "name": "GakuAutoTools",
+        "summary": "Read-only UI probe, virtual input, and HTTP/MCP automation bridge for GakuLoader.",
+        "localizedSummaries": {
+          "en": "Read-only UI probe, virtual input, and HTTP/MCP automation bridge for GakuLoader.",
+          "zh-Hans": "适用于 GakuLoader 的只读 UI 探测、虚拟输入与 HTTP/MCP 自动化桥接插件。",
+          "zh-Hant": "適用於 GakuLoader 的唯讀 UI 探測、虛擬輸入與 HTTP/MCP 自動化橋接外掛。",
+          "ja": "GakuLoader 向けの読み取り専用 UI プローブ、仮想入力、HTTP/MCP 自動化ブリッジプラグイン。"
+        },
+        "localizedReadmes": {
+          "en": "README.md",
+          "zh-CN": "README.zh-CN.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "MIT",
+        "categories": [
+          "automation",
+          "diagnostics"
+        ],
+        "tags": [
+          "mcp",
+          "http",
+          "automation",
+          "ui-probe"
+        ],
+        "icon": "assets/GakuAutoTools-icon-light.svg",
+        "links": {
+          "repository": "https://github.com/crested-ezios/GakuAutoTools",
+          "issues": "https://github.com/crested-ezios/GakuAutoTools/issues",
+          "homepage": "https://github.com/crested-ezios/GakuAutoTools"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        "dependencies": [],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "GakuAutoTools-*-win-x64.zip",
+          "prereleaseAssetPattern": "GakuAutoTools-*-win-x64.zip"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "GakuAutoTools.dll",
+          "auxiliaryDlls": [],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v0.2.0",
+            "version": "0.2.0",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-04T09:23:04Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuAutoTools v0.2.0",
+            "assetName": "GakuAutoTools-v0.2.0-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/GakuAutoTools/releases/download/v0.2.0/GakuAutoTools-v0.2.0-win-x64.zip",
+            "sizeBytes": 441816,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "c16551350858d1b430bea892a6c0de6ffd4577becaaccb7ccc043727dcfd744d",
+            "checksumAssetUrl": "https://github.com/crested-ezios/GakuAutoTools/releases/download/v0.2.0/SHA256SUMS.txt",
+            "entryDllSha256": "a342025b19627c205e8a8a7e1b2e9f37c0639c2cff3ae26aabfdf2626fce1533",
+            "entryDllName": "GakuAutoTools.dll",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v0.2.0",
+          "version": "0.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-04T09:23:04Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuAutoTools v0.2.0",
+          "assetName": "GakuAutoTools-v0.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuAutoTools/releases/download/v0.2.0/GakuAutoTools-v0.2.0-win-x64.zip",
+          "sizeBytes": 441816,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "c16551350858d1b430bea892a6c0de6ffd4577becaaccb7ccc043727dcfd744d",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuAutoTools/releases/download/v0.2.0/SHA256SUMS.txt",
+          "entryDllSha256": "a342025b19627c205e8a8a7e1b2e9f37c0639c2cff3ae26aabfdf2626fce1533",
+          "entryDllName": "GakuAutoTools.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.1.0",
+          "version": "0.1.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-27T16:19:03Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuAutoTools v0.1.0",
+          "assetName": "GakuAutoTools-v0.1.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuAutoTools/releases/download/v0.1.0/GakuAutoTools-v0.1.0-win-x64.zip",
+          "sizeBytes": 416484,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "1d07d0b0f7d872d114c337299daf62838a6c9ed1cd598722bb025586a32dce1e",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "c5b4f123f1d0ec506240888cc704847f8a593c0e7a475bc45692375fe9608901",
+          "entryDllName": "GakuAutoTools.dll"
+        }
+      ],
+      "latestRelease": {
+        "tag": "v0.2.0",
+        "version": "0.2.0",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-04T09:23:04Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuAutoTools v0.2.0",
+        "assetName": "GakuAutoTools-v0.2.0-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/GakuAutoTools/releases/download/v0.2.0/GakuAutoTools-v0.2.0-win-x64.zip",
+        "sizeBytes": 441816,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "c16551350858d1b430bea892a6c0de6ffd4577becaaccb7ccc043727dcfd744d",
+        "checksumAssetUrl": "https://github.com/crested-ezios/GakuAutoTools/releases/download/v0.2.0/SHA256SUMS.txt",
+        "entryDllSha256": "a342025b19627c205e8a8a7e1b2e9f37c0639c2cff3ae26aabfdf2626fce1533",
+        "entryDllName": "GakuAutoTools.dll",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "crested-ezios/GakuBurstBridge",
+      "repositoryUrl": "https://github.com/crested-ezios/GakuBurstBridge",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 2,
+      "pushedAt": "2026-12-25T15:43:53Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "crested-ezios",
+        "displayName": "Exios",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/39008359?v=4",
+        "profileUrl": "https://github.com/crested-ezios"
+      },
+      "manifestSha256": "493e60560ca1e64d27b380ecac75b0ce6db87edfde11076aabf55a324ab3761c",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "gaku.burst-bridge",
+        "kind": "component",
+        "systemPlugin": false,
+        "name": "GakuBurstBridge",
+        "summary": "Optional Windows x64 native Burst Swing physics companion library loaded on demand by GakuMotion.",
+        "localizedSummaries": {
+          "en": "Optional Windows x64 native Burst Swing physics companion library loaded on demand by GakuMotion.",
+          "zh-Hans": "由 GakuMotion 按需加载的可选 Windows x64 原生 Burst Swing 物理伴生库。",
+          "ja": "GakuMotion がオンデマンドで読み込むオプションの Windows x64 ネイティブ Burst Swing 物理コンパニオンライブラリ。"
+        },
+        "localizedReadmes": {
+          "zh-CN": "README.md",
+          "en": "README.en.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "MIT",
+        "categories": [
+          "physics",
+          "companion"
+        ],
+        "tags": [
+          "physics",
+          "burst-swing",
+          "companion-dll",
+          "gakumotion"
+        ],
+        "links": {
+          "repository": "https://github.com/crested-ezios/GakuBurstBridge",
+          "issues": "https://github.com/crested-ezios/GakuBurstBridge/issues",
+          "homepage": "https://github.com/crested-ezios/GakuBurstBridge"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        "dependencies": [
+          {
+            "id": "gakumotion",
+            "versionRange": ">=0.1.0",
+            "kind": "required"
+          }
+        ],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "GakuBurstBridge-*-win-x64.zip",
+          "prereleaseAssetPattern": "GakuBurstBridge-*-win-x64.zip"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "GakuBurstBridge.dll",
+          "auxiliaryDlls": [],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "dev",
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v0.2.2",
+            "version": "0.2.2",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-14T13:16:30Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuBurstBridge v0.2.2",
+            "assetName": "GakuBurstBridge-v0.2.2-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.2/GakuBurstBridge-v0.2.2-win-x64.zip",
+            "sizeBytes": 146007,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "df9cfb86b9a3d8fc910801c78777e54dcf094bc9b051f5c49099835f8d3e780d",
+            "checksumAssetUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.2/SHA256SUMS.txt",
+            "entryDllSha256": "de75dd27c898f84debe536f48751d1de7b8cb1f4be2530cac2840236201b8c50",
+            "entryDllName": "GakuBurstBridge.dll",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v0.2.2",
+          "version": "0.2.2",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-14T13:16:30Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuBurstBridge v0.2.2",
+          "assetName": "GakuBurstBridge-v0.2.2-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.2/GakuBurstBridge-v0.2.2-win-x64.zip",
+          "sizeBytes": 146007,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "df9cfb86b9a3d8fc910801c78777e54dcf094bc9b051f5c49099835f8d3e780d",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.2/SHA256SUMS.txt",
+          "entryDllSha256": "de75dd27c898f84debe536f48751d1de7b8cb1f4be2530cac2840236201b8c50",
+          "entryDllName": "GakuBurstBridge.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.2.1",
+          "version": "0.2.1",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-04T09:23:35Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuBurstBridge v0.2.1",
+          "assetName": "GakuBurstBridge-v0.2.1-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.1/GakuBurstBridge-v0.2.1-win-x64.zip",
+          "sizeBytes": 138949,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "e1b68c86f165dce47f21b62619ab0a6e1bc9ca298f34e346ff2df6af5b59dbfd",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.1/SHA256SUMS.txt",
+          "entryDllSha256": "50a2a295398290fe38af19828d9745581b39980141a7324ae5a542905e9958d0",
+          "entryDllName": "GakuBurstBridge.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.2.0",
+          "version": "0.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-23T15:32:56Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuBurstBridge v0.2.0",
+          "assetName": "GakuBurstBridge-v0.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.0/GakuBurstBridge-v0.2.0-win-x64.zip",
+          "sizeBytes": 140853,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "4aabddb651d6dfd0d4bedffcf7c78669c2716ff0bae40a818e16206fef15da29",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "d54a17d6911d498920f4e72694d99624e28fb18ff5a2c65bc19304ab802d3d1d",
+          "entryDllName": "GakuBurstBridge.dll"
+        },
+        {
+          "tag": "v0.1.0",
+          "version": "0.1.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-09T11:00:56Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuBurstBridge v0.1.0",
+          "assetName": "GakuBurstBridge-v0.1.0-All-in-One-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.1.0/GakuBurstBridge-v0.1.0-All-in-One-win-x64.zip",
+          "sizeBytes": 9634947,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "31c27621ddedc4cb5e565980fb2b12de16d1e4a4b23a76fefeb1cec22508670b",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "0c0e9ce77b987ce4bdda47c3d53f2c608e37dfc149f308ca5305f6efa1708923",
+          "entryDllName": "GakuBurstBridge.dll"
+        }
+      ],
+      "latestRelease": {
+        "tag": "v0.2.2",
+        "version": "0.2.2",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-14T13:16:30Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuBurstBridge v0.2.2",
+        "assetName": "GakuBurstBridge-v0.2.2-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.2/GakuBurstBridge-v0.2.2-win-x64.zip",
+        "sizeBytes": 146007,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "df9cfb86b9a3d8fc910801c78777e54dcf094bc9b051f5c49099835f8d3e780d",
+        "checksumAssetUrl": "https://github.com/crested-ezios/GakuBurstBridge/releases/download/v0.2.2/SHA256SUMS.txt",
+        "entryDllSha256": "de75dd27c898f84debe536f48751d1de7b8cb1f4be2530cac2840236201b8c50",
+        "entryDllName": "GakuBurstBridge.dll",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "crested-ezios/GakuLocalifyReHost",
+      "repositoryUrl": "https://github.com/crested-ezios/GakuLocalifyReHost",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 1,
+      "pushedAt": "2026-12-25T16:21:22Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "crested-ezios",
+        "displayName": "Exios",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/39008359?v=4",
+        "profileUrl": "https://github.com/crested-ezios"
+      },
+      "manifestSha256": "7bc0b190d9579f93eda261ebb45afa14e2458e6b71bc60f1889f9cba9c16ea9d",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "gkms.re.host",
+        "kind": "plugin",
+        "systemPlugin": false,
+        "name": "Gakumas Localify RE Host",
+        "summary": "Hosts gkms-localify-dmm-RE inside GakuLoader with cooperative DXGI SwapChain and diagnostic hooks.",
+        "localizedSummaries": {
+          "en": "Hosts gkms-localify-dmm-RE inside GakuLoader with cooperative DXGI SwapChain and diagnostic hooks.",
+          "zh-Hans": "在 GakuLoader 宿主内协同承载 gkms-localify-dmm-RE 运行时与 DXGI SwapChain 叠加层。",
+          "ja": "GakuLoader ホスト内で協調動作する DXGI SwapChain および診断フックとともに gkms-localify-dmm-RE をホストします。"
+        },
+        "localizedReadmes": {
+          "en": "README.md",
+          "zh-CN": "README.zh-CN.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "chihya72"
+        ],
+        "maintainers": [
+          "crested-ezios"
+        ],
+        "license": "MIT",
+        "categories": [
+          "localization",
+          "compatibility"
+        ],
+        "tags": [
+          "localify",
+          "translation",
+          "host"
+        ],
+        "links": {
+          "repository": "https://github.com/crested-ezios/GakuLocalifyReHost",
+          "issues": "https://github.com/crested-ezios/GakuLocalifyReHost/issues",
+          "homepage": "https://github.com/crested-ezios/GakuLocalifyReHost"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        "dependencies": [],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "GakuLocalifyReHost-*-win-x64.zip",
+          "prereleaseAssetPattern": "GakuLocalifyReHost-*-win-x64.zip",
+          "checksumAsset": "SHA256SUMS.txt"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "GakuLocalifyReHost.dll",
+          "auxiliaryDlls": [],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v0.2.0",
+            "version": "0.2.0",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-04T09:27:27Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuLocalifyReHost v0.2.0",
+            "assetName": "GakuLocalifyReHost-v0.2.0-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/GakuLocalifyReHost/releases/download/v0.2.0/GakuLocalifyReHost-v0.2.0-win-x64.zip",
+            "sizeBytes": 389439,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "b794184b057e97d977961f8161aadfec73968b0596cf3fb20106f2ddd6e19224",
+            "checksumAssetUrl": "https://github.com/crested-ezios/GakuLocalifyReHost/releases/download/v0.2.0/SHA256SUMS.txt",
+            "entryDllSha256": "524d8bd0bdd07c30a9d05192b4636ad034cd0eac03a781d0c74d1f274d1ef029",
+            "entryDllName": "GakuLocalifyReHost.dll",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v0.2.0",
+          "version": "0.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-04T09:27:27Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuLocalifyReHost v0.2.0",
+          "assetName": "GakuLocalifyReHost-v0.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuLocalifyReHost/releases/download/v0.2.0/GakuLocalifyReHost-v0.2.0-win-x64.zip",
+          "sizeBytes": 389439,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "b794184b057e97d977961f8161aadfec73968b0596cf3fb20106f2ddd6e19224",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuLocalifyReHost/releases/download/v0.2.0/SHA256SUMS.txt",
+          "entryDllSha256": "524d8bd0bdd07c30a9d05192b4636ad034cd0eac03a781d0c74d1f274d1ef029",
+          "entryDllName": "GakuLocalifyReHost.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        }
+      ],
+      "latestRelease": {
+        "tag": "v0.2.0",
+        "version": "0.2.0",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-04T09:27:27Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuLocalifyReHost v0.2.0",
+        "assetName": "GakuLocalifyReHost-v0.2.0-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/GakuLocalifyReHost/releases/download/v0.2.0/GakuLocalifyReHost-v0.2.0-win-x64.zip",
+        "sizeBytes": 389439,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "b794184b057e97d977961f8161aadfec73968b0596cf3fb20106f2ddd6e19224",
+        "checksumAssetUrl": "https://github.com/crested-ezios/GakuLocalifyReHost/releases/download/v0.2.0/SHA256SUMS.txt",
+        "entryDllSha256": "524d8bd0bdd07c30a9d05192b4636ad034cd0eac03a781d0c74d1f274d1ef029",
+        "entryDllName": "GakuLocalifyReHost.dll",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "crested-ezios/GakuMotion",
+      "repositoryUrl": "https://github.com/crested-ezios/GakuMotion",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 103,
+      "pushedAt": "2026-12-25T14:41:45Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "crested-ezios",
+        "displayName": "Exios",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/39008359?v=4",
+        "profileUrl": "https://github.com/crested-ezios"
+      },
+      "manifestSha256": "3a68460971945b169e28ca0285702afa848685e9a52545e5afedc65cbc741859",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "gakumotion",
+        "kind": "plugin",
+        "systemPlugin": false,
+        "name": "GakuMotion",
+        "summary": "Custom VMD/motion playback, facial retargeting, camera, and stage studio plugin for GakuLoader.",
+        "localizedSummaries": {
+          "en": "Custom VMD/motion playback, facial retargeting, camera, and stage studio plugin for GakuLoader.",
+          "zh-Hans": "适用于 GakuLoader 的自定义 VMD/动作回放、表情重定向、镜头与舞台摄影棚插件。",
+          "zh-Hant": "適用於 GakuLoader 的自訂 VMD/動作回放、表情重定向、鏡頭與舞台攝影棚外掛。",
+          "ja": "GakuLoader 向けのカスタム VMD・モーション再生、表情リターゲット、カメラおよびステージスタジオプラグイン。"
+        },
+        "localizedReadmes": {
+          "zh-CN": "README.md",
+          "en": "README.en.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "MIT",
+        "categories": [
+          "animation",
+          "camera",
+          "stage"
+        ],
+        "tags": [
+          "dance",
+          "vmd",
+          "facial",
+          "camera",
+          "stage"
+        ],
+        "icon": "assets/branding/gakumotion-icon-light.svg",
+        "links": {
+          "repository": "https://github.com/crested-ezios/GakuMotion",
+          "issues": "https://github.com/crested-ezios/GakuMotion/issues",
+          "homepage": "https://github.com/crested-ezios/GakuMotion"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        "dependencies": [
+          {
+            "id": "gakuaudio",
+            "versionRange": ">=0.1.0",
+            "kind": "optional"
+          }
+        ],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "GakuMotion-*-win-x64.zip",
+          "prereleaseAssetPattern": "GakuMotion-*-win-x64.zip",
+          "checksumAsset": "SHA256SUMS.txt",
+          "signatureAsset": "SHA256SUMS.sig"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "GakuMotion.dll",
+          "auxiliaryDlls": [
+            "GakuMotion.VmdImporter.Native.dll"
+          ],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "beta",
+        "dev",
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v0.2.0",
+            "version": "0.2.0",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-24T16:21:40Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuMotion v0.2.0",
+            "assetName": "GakuMotion-v0.2.0-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0/GakuMotion-v0.2.0-win-x64.zip",
+            "sizeBytes": 4488939,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "637370b236b6e1ee73b52eb44107d92f8e2dd38453df77df8e139d2bdf0213ce",
+            "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0/SHA256SUMS.txt",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1,
+            "entryDllSha256": "71b13d320caed18cb38fca38cb08612336db4d3535bbc1427c72521792642aa3",
+            "entryDllName": "GakuMotion.dll"
+          },
+          "latestPrerelease": {
+            "tag": "v0.2.0-rc.5",
+            "version": "0.2.0-rc.5",
+            "prerelease": false,
+            "effectivePrerelease": true,
+            "publishedAt": "2026-12-14T17:26:20Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuMotion v0.2.0-rc.5",
+            "assetName": "GakuMotion-v0.2.0-rc.5-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.5/GakuMotion-v0.2.0-rc.5-win-x64.zip",
+            "sizeBytes": 4432880,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "2585286aae2dfbd0a3300f935416d1d9184cf920d00644452e03802f3f4a6715",
+            "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.5/SHA256SUMS.txt",
+            "entryDllSha256": "b349688ba926245558c96dc779b9a4a75e82291aa20926cd3201e65f8b725014",
+            "entryDllName": "GakuMotion.dll",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1
+          }
+        },
+        {
+          "id": "beta",
+          "branch": "beta",
+          "source": "branch",
+          "defaultIncludePrerelease": true,
+          "latestStable": null,
+          "latestPrerelease": {
+            "tag": "beta-20261224-8cc8ad0",
+            "version": "beta-20261224-8cc8ad0",
+            "prerelease": true,
+            "effectivePrerelease": true,
+            "publishedAt": "2026-12-24T15:39:33Z",
+            "channel": "beta",
+            "targetCommitish": "8cc8ad004f4d217e0aa69141d6106e80811b2dfc",
+            "releaseTitle": "GakuMotion Beta · 2026-12-24 · 8cc8ad0",
+            "assetName": "GakuMotion-beta-20261224-8cc8ad0-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/beta-20261224-8cc8ad0/GakuMotion-beta-20261224-8cc8ad0-win-x64.zip",
+            "sizeBytes": 5140320,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "d2650c7a006374104bcaa43b236dd13486869326c760b2738a3ea54f80532096",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1,
+            "entryDllSha256": "b51841c859f6d255a768962238a714e8524f9ed4260e07b6380577bbe2b5859f",
+            "entryDllName": "GakuMotion.dll"
+          }
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v0.2.0",
+          "version": "0.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-24T16:21:40Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMotion v0.2.0",
+          "assetName": "GakuMotion-v0.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0/GakuMotion-v0.2.0-win-x64.zip",
+          "sizeBytes": 4488939,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "637370b236b6e1ee73b52eb44107d92f8e2dd38453df77df8e139d2bdf0213ce",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0/SHA256SUMS.txt",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "71b13d320caed18cb38fca38cb08612336db4d3535bbc1427c72521792642aa3",
+          "entryDllName": "GakuMotion.dll"
+        },
+        {
+          "tag": "beta-20261224-8cc8ad0",
+          "version": "beta-20261224-8cc8ad0",
+          "prerelease": true,
+          "effectivePrerelease": true,
+          "publishedAt": "2026-12-24T15:39:33Z",
+          "channel": "beta",
+          "targetCommitish": "8cc8ad004f4d217e0aa69141d6106e80811b2dfc",
+          "releaseTitle": "GakuMotion Beta · 2026-12-24 · 8cc8ad0",
+          "assetName": "GakuMotion-beta-20261224-8cc8ad0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/beta-20261224-8cc8ad0/GakuMotion-beta-20261224-8cc8ad0-win-x64.zip",
+          "sizeBytes": 5140320,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "d2650c7a006374104bcaa43b236dd13486869326c760b2738a3ea54f80532096",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "b51841c859f6d255a768962238a714e8524f9ed4260e07b6380577bbe2b5859f",
+          "entryDllName": "GakuMotion.dll"
+        },
+        {
+          "tag": "v0.2.0-rc.5",
+          "version": "0.2.0-rc.5",
+          "prerelease": false,
+          "effectivePrerelease": true,
+          "publishedAt": "2026-12-14T17:26:20Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMotion v0.2.0-rc.5",
+          "assetName": "GakuMotion-v0.2.0-rc.5-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.5/GakuMotion-v0.2.0-rc.5-win-x64.zip",
+          "sizeBytes": 4432880,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "2585286aae2dfbd0a3300f935416d1d9184cf920d00644452e03802f3f4a6715",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.5/SHA256SUMS.txt",
+          "entryDllSha256": "b349688ba926245558c96dc779b9a4a75e82291aa20926cd3201e65f8b725014",
+          "entryDllName": "GakuMotion.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.2.0-rc.4",
+          "version": "0.2.0-rc.4",
+          "prerelease": true,
+          "effectivePrerelease": true,
+          "publishedAt": "2026-12-12T09:32:10Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "[已撤回 / Withdrawn] GakuMotion v0.2.0-rc.4",
+          "withdrawn": true,
+          "withdrawnReason": "[已撤回 / Withdrawn] GakuMotion v0.2.0-rc.4",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.2.0-rc.3",
+          "version": "0.2.0-rc.3",
+          "prerelease": false,
+          "effectivePrerelease": true,
+          "publishedAt": "2026-12-09T10:07:55Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMotion v0.2.0-rc.3",
+          "assetName": "GakuMotion-v0.2.0-rc.3-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.3/GakuMotion-v0.2.0-rc.3-win-x64.zip",
+          "sizeBytes": 4135691,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "2bf868e669dd27e1d9347a0be7d0d2a87c0d7e3d538d1f330b644370e821d7bb",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.3/SHA256SUMS.txt",
+          "entryDllSha256": "6b0b8df957d0edefcc369aec365be051c17a84745b72f6a927c273237afc0a4b",
+          "entryDllName": "GakuMotion.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.2.0-rc.2",
+          "version": "0.2.0-rc.2",
+          "prerelease": true,
+          "effectivePrerelease": true,
+          "publishedAt": "2026-12-08T14:42:33Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMotion v0.2.0-rc.2",
+          "assetName": "GakuMotion-v0.2.0-rc.2-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.2/GakuMotion-v0.2.0-rc.2-win-x64.zip",
+          "sizeBytes": 4135521,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "ba0680ed83c7fdfd96f520b863fcd794668023bf2854197ff072997d5c5ddc1b",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.2/SHA256SUMS.txt",
+          "entryDllSha256": "7437f5e4c6d602d3b64ec3ecb9d4bff6520ea0a96a6457383df8345c54f501b8",
+          "entryDllName": "GakuMotion.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.2.0-rc.1",
+          "version": "0.2.0-rc.1",
+          "prerelease": true,
+          "effectivePrerelease": true,
+          "publishedAt": "2026-12-04T09:25:17Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMotion v0.2.0-rc.1",
+          "assetName": "GakuMotion-v0.2.0-rc.1-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.1/GakuMotion-v0.2.0-rc.1-win-x64.zip",
+          "sizeBytes": 4140959,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "03cc212d0a535cde082d931d4a66bd1071e69491310d34dd98edec4a387901fe",
+          "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.1/SHA256SUMS.txt",
+          "entryDllSha256": "f98e3a8f3f6d4e9e1de576eb1018769ce996402d085722d7826673fdd9ab1124",
+          "entryDllName": "GakuMotion.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        }
+      ],
+      "latestRelease": {
+        "tag": "v0.2.0",
+        "version": "0.2.0",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-24T16:21:40Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuMotion v0.2.0",
+        "assetName": "GakuMotion-v0.2.0-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0/GakuMotion-v0.2.0-win-x64.zip",
+        "sizeBytes": 4488939,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "637370b236b6e1ee73b52eb44107d92f8e2dd38453df77df8e139d2bdf0213ce",
+        "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0/SHA256SUMS.txt",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1,
+        "entryDllSha256": "71b13d320caed18cb38fca38cb08612336db4d3535bbc1427c72521792642aa3",
+        "entryDllName": "GakuMotion.dll"
+      },
+      "latestPrerelease": {
+        "tag": "v0.2.0-rc.5",
+        "version": "0.2.0-rc.5",
+        "prerelease": false,
+        "effectivePrerelease": true,
+        "publishedAt": "2026-12-14T17:26:20Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuMotion v0.2.0-rc.5",
+        "assetName": "GakuMotion-v0.2.0-rc.5-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.5/GakuMotion-v0.2.0-rc.5-win-x64.zip",
+        "sizeBytes": 4432880,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "2585286aae2dfbd0a3300f935416d1d9184cf920d00644452e03802f3f4a6715",
+        "checksumAssetUrl": "https://github.com/crested-ezios/GakuMotion/releases/download/v0.2.0-rc.5/SHA256SUMS.txt",
+        "entryDllSha256": "b349688ba926245558c96dc779b9a4a75e82291aa20926cd3201e65f8b725014",
+        "entryDllName": "GakuMotion.dll",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "crested-ezios/ScreenshotManager",
+      "repositoryUrl": "https://github.com/crested-ezios/ScreenshotManager",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 1,
+      "pushedAt": "2026-12-25T15:43:56Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "crested-ezios",
+        "displayName": "Exios",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/39008359?v=4",
+        "profileUrl": "https://github.com/crested-ezios"
+      },
+      "manifestSha256": "fc3cebcb06e533f3434595a0cf213eb777108af4e3d4128d428d5c4e62c8d503",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "screenshotmanager",
+        "kind": "plugin",
+        "systemPlugin": false,
+        "name": "ScreenshotManager",
+        "summary": "Multi-resolution offscreen screenshot capture and ACES green-screen matte plugin for GakuLoader.",
+        "localizedSummaries": {
+          "en": "Multi-resolution offscreen screenshot capture and ACES green-screen matte plugin for GakuLoader.",
+          "zh-Hans": "适用于 GakuLoader 的多分辨率离屏截图与 ACES 绿幕抠像插件。",
+          "zh-Hant": "適用於 GakuLoader 的多解析度離屏截圖與 ACES 綠幕去背外掛。",
+          "ja": "GakuLoader 向けのマルチ解像度オフスクリーン撮影および ACES グリーンスクリーン透過プラグイン。"
+        },
+        "localizedReadmes": {
+          "en": "README.md",
+          "zh-CN": "README.zh-CN.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "MIT",
+        "categories": [
+          "capture",
+          "screenshot"
+        ],
+        "tags": [
+          "screenshot",
+          "4k",
+          "greenscreen",
+          "alpha"
+        ],
+        "links": {
+          "repository": "https://github.com/crested-ezios/ScreenshotManager",
+          "issues": "https://github.com/crested-ezios/ScreenshotManager/issues",
+          "homepage": "https://github.com/crested-ezios/ScreenshotManager"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        "dependencies": [
+          {
+            "id": "gakumotion",
+            "versionRange": ">=0.1.1",
+            "kind": "optional"
+          }
+        ],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "ScreenshotManager-*-win-x64.zip",
+          "prereleaseAssetPattern": "ScreenshotManager-*-win-x64.zip"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "ScreenshotManager.dll",
+          "auxiliaryDlls": [],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v0.2.0",
+            "version": "0.2.0",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-04T09:22:40Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "ScreenshotManager v0.2.0",
+            "assetName": "ScreenshotManager-v0.2.0-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/ScreenshotManager/releases/download/v0.2.0/ScreenshotManager-v0.2.0-win-x64.zip",
+            "sizeBytes": 406693,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "62ba0f865a3ea57caf6fe5462c0a92355e1592e77106d246451fed472cbf571a",
+            "checksumAssetUrl": "https://github.com/crested-ezios/ScreenshotManager/releases/download/v0.2.0/SHA256SUMS.txt",
+            "entryDllSha256": "4d7aaf437bffb341a74f36e3702be10587c2ad3083353f5ad456161ddffb2f56",
+            "entryDllName": "ScreenshotManager.dll",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v0.2.0",
+          "version": "0.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-04T09:22:40Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "ScreenshotManager v0.2.0",
+          "assetName": "ScreenshotManager-v0.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/ScreenshotManager/releases/download/v0.2.0/ScreenshotManager-v0.2.0-win-x64.zip",
+          "sizeBytes": 406693,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "62ba0f865a3ea57caf6fe5462c0a92355e1592e77106d246451fed472cbf571a",
+          "checksumAssetUrl": "https://github.com/crested-ezios/ScreenshotManager/releases/download/v0.2.0/SHA256SUMS.txt",
+          "entryDllSha256": "4d7aaf437bffb341a74f36e3702be10587c2ad3083353f5ad456161ddffb2f56",
+          "entryDllName": "ScreenshotManager.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.1.0",
+          "version": "0.1.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-23T15:33:12Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "ScreenshotManager v0.1.0",
+          "assetName": "ScreenshotManager-v0.1.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/ScreenshotManager/releases/download/v0.1.0/ScreenshotManager-v0.1.0-win-x64.zip",
+          "sizeBytes": 390150,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "24a6d5a73656c51b3d0a2cc00bf9fd28f384bae787534cc26b2a5e964bb41f50",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "7eed67f60f5be04214e76e28e1d5e0d8458389c134f30eb727becbc705e56ea3",
+          "entryDllName": "ScreenshotManager.dll"
+        }
+      ],
+      "latestRelease": {
+        "tag": "v0.2.0",
+        "version": "0.2.0",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-04T09:22:40Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "ScreenshotManager v0.2.0",
+        "assetName": "ScreenshotManager-v0.2.0-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/ScreenshotManager/releases/download/v0.2.0/ScreenshotManager-v0.2.0-win-x64.zip",
+        "sizeBytes": 406693,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "62ba0f865a3ea57caf6fe5462c0a92355e1592e77106d246451fed472cbf571a",
+        "checksumAssetUrl": "https://github.com/crested-ezios/ScreenshotManager/releases/download/v0.2.0/SHA256SUMS.txt",
+        "entryDllSha256": "4d7aaf437bffb341a74f36e3702be10587c2ad3083353f5ad456161ddffb2f56",
+        "entryDllName": "ScreenshotManager.dll",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "crested-ezios/VideoExporter",
+      "repositoryUrl": "https://github.com/crested-ezios/VideoExporter",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 1,
+      "pushedAt": "2026-12-18T13:01:44Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "crested-ezios",
+        "displayName": "Exios",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/39008359?v=4",
+        "profileUrl": "https://github.com/crested-ezios"
+      },
+      "manifestSha256": "3f3cd5b08474151ab243371bafd89baddbf8fbc6373f32c589dd35b6568d6019",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "videoexporter",
+        "kind": "plugin",
+        "systemPlugin": false,
+        "name": "VideoExporter",
+        "summary": "4K lockstep video recorder and FFmpeg compositing plugin for GakuLoader.",
+        "localizedSummaries": {
+          "en": "4K lockstep video recorder and FFmpeg compositing plugin for GakuLoader.",
+          "zh-Hans": "面向 GakuLoader 的 4K 锁步视频录制与 FFmpeg 后期合成插件。",
+          "zh-Hant": "面向 GakuLoader 的 4K 鎖步影片錄製與 FFmpeg 後期合成外掛。",
+          "ja": "GakuLoader 向けの 4K ロックステップ録画および FFmpeg 合成プラグイン。"
+        },
+        "localizedReadmes": {
+          "zh-CN": "README.md",
+          "en": "README.en.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "MIT",
+        "categories": [
+          "capture",
+          "video"
+        ],
+        "tags": [
+          "video",
+          "ffmpeg",
+          "4k",
+          "recording"
+        ],
+        "links": {
+          "repository": "https://github.com/crested-ezios/VideoExporter",
+          "issues": "https://github.com/crested-ezios/VideoExporter/issues",
+          "homepage": "https://github.com/crested-ezios/VideoExporter"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        "dependencies": [
+          {
+            "id": "screenshotmanager",
+            "versionRange": ">=0.1.0",
+            "kind": "required"
+          },
+          {
+            "id": "gakumotion",
+            "versionRange": ">=0.1.1",
+            "kind": "optional"
+          },
+          {
+            "id": "gakuaudio",
+            "versionRange": ">=0.1.0",
+            "kind": "optional"
+          }
+        ],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "VideoExporter-*-win-x64.zip",
+          "prereleaseAssetPattern": "VideoExporter-*-win-x64.zip"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "VideoExporter.dll",
+          "auxiliaryDlls": [],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v0.2.0",
+            "version": "0.2.0",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-04T09:23:12Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "VideoExporter v0.2.0",
+            "assetName": "VideoExporter-v0.2.0-win-x64.zip",
+            "downloadUrl": "https://github.com/crested-ezios/VideoExporter/releases/download/v0.2.0/VideoExporter-v0.2.0-win-x64.zip",
+            "sizeBytes": 419852,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "594f2fdb9e59b23d3dd214083fd700208524c6de39d3154f54a5a2f8cc9bfaf0",
+            "checksumAssetUrl": "https://github.com/crested-ezios/VideoExporter/releases/download/v0.2.0/SHA256SUMS.txt",
+            "entryDllSha256": "5009fed2de8517cc2803630147e94d33e6efa5b33c1dd4e4de8ba5d1503b328c",
+            "entryDllName": "VideoExporter.dll",
+            "minLoaderVersion": ">=1.1.0",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v0.2.0",
+          "version": "0.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-04T09:23:12Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "VideoExporter v0.2.0",
+          "assetName": "VideoExporter-v0.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/VideoExporter/releases/download/v0.2.0/VideoExporter-v0.2.0-win-x64.zip",
+          "sizeBytes": 419852,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "594f2fdb9e59b23d3dd214083fd700208524c6de39d3154f54a5a2f8cc9bfaf0",
+          "checksumAssetUrl": "https://github.com/crested-ezios/VideoExporter/releases/download/v0.2.0/SHA256SUMS.txt",
+          "entryDllSha256": "5009fed2de8517cc2803630147e94d33e6efa5b33c1dd4e4de8ba5d1503b328c",
+          "entryDllName": "VideoExporter.dll",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v0.1.0",
+          "version": "0.1.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-23T15:33:26Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "VideoExporter v0.1.0",
+          "assetName": "VideoExporter-v0.1.0-win-x64.zip",
+          "downloadUrl": "https://github.com/crested-ezios/VideoExporter/releases/download/v0.1.0/VideoExporter-v0.1.0-win-x64.zip",
+          "sizeBytes": 399035,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "60989322a65d4eb103dffa66e929d8cc5e6594003f991e5978be0bf1761fee96",
+          "minLoaderVersion": ">=1.1.0",
+          "abiVersion": 1,
+          "entryDllSha256": "112afd5f7fb4d73360361cb9b31cbcd5b88eb8165a2a1177a222e6768b9ac28f",
+          "entryDllName": "VideoExporter.dll"
+        }
+      ],
+      "latestRelease": {
+        "tag": "v0.2.0",
+        "version": "0.2.0",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-04T09:23:12Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "VideoExporter v0.2.0",
+        "assetName": "VideoExporter-v0.2.0-win-x64.zip",
+        "downloadUrl": "https://github.com/crested-ezios/VideoExporter/releases/download/v0.2.0/VideoExporter-v0.2.0-win-x64.zip",
+        "sizeBytes": 419852,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "594f2fdb9e59b23d3dd214083fd700208524c6de39d3154f54a5a2f8cc9bfaf0",
+        "checksumAssetUrl": "https://github.com/crested-ezios/VideoExporter/releases/download/v0.2.0/SHA256SUMS.txt",
+        "entryDllSha256": "5009fed2de8517cc2803630147e94d33e6efa5b33c1dd4e4de8ba5d1503b328c",
+        "entryDllName": "VideoExporter.dll",
+        "minLoaderVersion": ">=1.1.0",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "Gaku-Mod-Tools/GakuLoader",
+      "repositoryUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 17,
+      "pushedAt": "2026-12-18T13:01:25Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "Gaku-Mod-Tools",
+        "displayName": "Gaku Mod Tools",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/354104745?v=4",
+        "profileUrl": "https://github.com/Gaku-Mod-Tools"
+      },
+      "manifestSha256": "0ac0d501e524c73a99729afe46cb86af30d511588d210f9468dfe582bd35b948",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "gakuloader.core",
+        "kind": "loader",
+        "systemPlugin": false,
+        "name": "GakuLoader",
+        "summary": "Native x64 DLL plugin loader, F1 management overlay, and atomic self-updater for Gakumas PC.",
+        "localizedSummaries": {
+          "en": "Native x64 DLL plugin loader, F1 management overlay, and atomic self-updater for Gakumas PC.",
+          "zh-Hans": "面向《学园偶像大师》PC 版的原生 x64 DLL 插件加载器、F1 管理面板与原子自更新宿主。",
+          "ja": "学園アイドルマスター PC 版向けのネイティブ x64 DLL プラグインローダー、F1 管理オーバーレイおよびアトミック自己更新ホスト。"
+        },
+        "localizedReadmes": {
+          "zh-CN": "README.md",
+          "en": "README.en.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "GPL-3.0-only",
+        "categories": [
+          "core",
+          "loader"
+        ],
+        "tags": [
+          "loader",
+          "host",
+          "updater"
+        ],
+        "links": {
+          "repository": "https://github.com/Gaku-Mod-Tools/GakuLoader",
+          "issues": "https://github.com/Gaku-Mod-Tools/GakuLoader/issues",
+          "homepage": "https://github.com/Gaku-Mod-Tools/GakuLoader"
+        },
+        "compatibility": {
+          "abiVersion": 1
+        },
+        "dependencies": [],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "GakuLoader-*-win-x64.zip",
+          "prereleaseAssetPattern": "GakuLoader-*-win-x64.zip",
+          "checksumAsset": "SHA256SUMS.txt"
+        },
+        "install": {
+          "layout": "game-root-allowlist",
+          "allowlist": [
+            "version.dll",
+            "WebView2Loader.dll",
+            "LICENSE",
+            "THIRD_PARTY_NOTICES.md",
+            "LICENSES/*",
+            "deps/*",
+            "GakuLoader/tools/GakuUpdater.exe"
+          ]
+        }
+      },
+      "branches": [
+        "dev",
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v1.2.2",
+            "version": "1.2.2",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-14T13:22:26Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuLoader v1.2.2",
+            "assetName": "GakuLoader-v1.2.2-win-x64.zip",
+            "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.2/GakuLoader-v1.2.2-win-x64.zip",
+            "sizeBytes": 1158788,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "6dc140296b29630180e6e4dc11938a53c44229044467a163340564d492026d87",
+            "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.2/SHA256SUMS.txt",
+            "entryDllSha256": "e8cc49ee6b5566b6df8518929dda5fd955a0d5ae9bc56b1e54fc4467b06ab3e1",
+            "entryDllName": "version.dll",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v1.2.2",
+          "version": "1.2.2",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-14T13:22:26Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuLoader v1.2.2",
+          "assetName": "GakuLoader-v1.2.2-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.2/GakuLoader-v1.2.2-win-x64.zip",
+          "sizeBytes": 1158788,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "6dc140296b29630180e6e4dc11938a53c44229044467a163340564d492026d87",
+          "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.2/SHA256SUMS.txt",
+          "entryDllSha256": "e8cc49ee6b5566b6df8518929dda5fd955a0d5ae9bc56b1e54fc4467b06ab3e1",
+          "entryDllName": "version.dll",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v1.2.1",
+          "version": "1.2.1",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-08T14:42:21Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuLoader v1.2.1",
+          "assetName": "GakuLoader-v1.2.1-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.1/GakuLoader-v1.2.1-win-x64.zip",
+          "sizeBytes": 1152634,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "cb7668f56bd80176ff6a7b4e46471e6cf4e367b5f1c9e6a167b90e20566b604d",
+          "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.1/SHA256SUMS.txt",
+          "entryDllSha256": "4f351a1889de0bee5d3f08fc8d7ad9f6ace85ff37b954c0c304e7de532c85473",
+          "entryDllName": "version.dll",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v1.2.0",
+          "version": "1.2.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-04T09:14:55Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuLoader v1.2.0",
+          "assetName": "GakuLoader-v1.2.0-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.0/GakuLoader-v1.2.0-win-x64.zip",
+          "sizeBytes": 1136027,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "630e570f4dc1334562ca40cd245225137d0f1586a071de42519f3b581dd09fa5",
+          "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.0/SHA256SUMS.txt",
+          "entryDllSha256": "95bd5254536e31328f096ef0bb531b93b6e9fc75157ef80c6fb8733116ff0f06",
+          "entryDllName": "version.dll",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v1.1.0",
+          "version": "1.1.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-23T15:32:32Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuLoader v1.1.0",
+          "assetName": "GakuLoader-v1.1.0-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.1.0/GakuLoader-v1.1.0-win-x64.zip",
+          "sizeBytes": 749238,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "f18ebe61d7be0091eb1bc94545e17bc1a2e338894f533e41f410d7798f742f18",
+          "abiVersion": 1,
+          "entryDllSha256": "6c7e3e0c445067137321e6584b84744d21164230e31ff519c1008338142fda5a",
+          "entryDllName": "version.dll"
+        },
+        {
+          "tag": "v1.0.1",
+          "version": "1.0.1",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-11-11T17:15:29Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuLoader v1.0.1",
+          "assetName": "GakuLoader-v1.0.1-All-in-One-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.0.1/GakuLoader-v1.0.1-All-in-One-win-x64.zip",
+          "sizeBytes": 9657281,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "49d135671956e6bafd40e6f2b980474cbc1c0cc23dda826517988eaed4a04d19",
+          "abiVersion": 1
+        }
+      ],
+      "latestRelease": {
+        "tag": "v1.2.2",
+        "version": "1.2.2",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-14T13:22:26Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuLoader v1.2.2",
+        "assetName": "GakuLoader-v1.2.2-win-x64.zip",
+        "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.2/GakuLoader-v1.2.2-win-x64.zip",
+        "sizeBytes": 1158788,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "6dc140296b29630180e6e4dc11938a53c44229044467a163340564d492026d87",
+        "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuLoader/releases/download/v1.2.2/SHA256SUMS.txt",
+        "entryDllSha256": "e8cc49ee6b5566b6df8518929dda5fd955a0d5ae9bc56b1e54fc4467b06ab3e1",
+        "entryDllName": "version.dll",
+        "abiVersion": 1
+      }
+    },
+    {
+      "fullName": "Gaku-Mod-Tools/GakuMarket",
+      "repositoryUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket",
+      "defaultBranch": "main",
+      "topics": [
+        "gakuloader-plugin",
+        "gakumas",
+        "gakumas-plugin"
+      ],
+      "stars": 0,
+      "pushedAt": "2026-12-25T14:29:17Z",
+      "addedAt": "2026-12-04T06:36:25.444Z",
+      "owner": {
+        "login": "Gaku-Mod-Tools",
+        "displayName": "Gaku Mod Tools",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/354104745?v=4",
+        "profileUrl": "https://github.com/Gaku-Mod-Tools"
+      },
+      "manifestSha256": "07d8641d16288de445cd63178cf882376180ae5131fbbef1ddb57981c86039e8",
+      "manifest": {
+        "schema": "gakuloader-plugin/1",
+        "id": "gaku.market",
+        "kind": "system-plugin",
+        "systemPlugin": true,
+        "name": "GakuMarket",
+        "summary": "Official GakuLoader plugin marketplace and atomic self-update manager.",
+        "localizedSummaries": {
+          "zh-CN": "GakuLoader 官方插件市场与原子自更新管理插件。",
+          "zh-TW": "GakuLoader 官方外掛市集與原子自更新管理外掛。",
+          "en": "Official GakuLoader plugin marketplace and atomic self-update manager.",
+          "ja": "GakuLoader 公式プラグインマーケットおよびアトミック自動更新管理プラグイン。"
+        },
+        "localizedReadmes": {
+          "zh-CN": "README.md",
+          "en": "README.en.md",
+          "ja": "README.ja.md",
+          "default": "README.md"
+        },
+        "authors": [
+          "crested-ezios"
+        ],
+        "maintainers": [],
+        "license": "MIT",
+        "categories": [
+          "system",
+          "management"
+        ],
+        "tags": [
+          "marketplace",
+          "updater",
+          "system-plugin",
+          "gakuloader-plugin"
+        ],
+        "icon": "assets/gakumarket-icon-light.svg",
+        "iconDark": "assets/gakumarket-icon-dark.svg",
+        "links": {
+          "repository": "https://github.com/Gaku-Mod-Tools/GakuMarket",
+          "issues": "https://github.com/Gaku-Mod-Tools/GakuMarket/issues",
+          "homepage": "https://github.com/Gaku-Mod-Tools/GakuMarket"
+        },
+        "compatibility": {
+          "minLoaderVersion": ">=1.2.0",
+          "abiVersion": 1
+        },
+        "dependencies": [],
+        "conflicts": [],
+        "release": {
+          "provider": "github-releases",
+          "assetPattern": "GakuMarket-*-win-x64.zip",
+          "prereleaseAssetPattern": "GakuMarket-*-win-x64.zip",
+          "checksumAsset": "SHA256SUMS.txt"
+        },
+        "install": {
+          "layout": "plugins-root",
+          "entryDll": "GakuMarket.dll",
+          "auxiliaryDlls": [],
+          "preservePaths": []
+        }
+      },
+      "branches": [
+        "main"
+      ],
+      "defaultChannel": "main",
+      "channels": [
+        {
+          "id": "main",
+          "branch": "main",
+          "source": "branch",
+          "defaultIncludePrerelease": false,
+          "latestStable": {
+            "tag": "v1.0.2",
+            "version": "1.0.2",
+            "prerelease": false,
+            "effectivePrerelease": false,
+            "publishedAt": "2026-12-09T10:33:13Z",
+            "channel": "main",
+            "targetCommitish": "main",
+            "releaseTitle": "GakuMarket v1.0.2",
+            "assetName": "GakuMarket-v1.0.2-win-x64.zip",
+            "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.2/GakuMarket-v1.0.2-win-x64.zip",
+            "sizeBytes": 872710,
+            "assetKind": "zip",
+            "heuristicAsset": false,
+            "sha256": "14d66d4d6b35f59eb346764305d827db6bec81c1b95419a001a265d85c587086",
+            "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.2/SHA256SUMS.txt",
+            "entryDllSha256": "47b8f1f63620c3e060289ee322fdd3e5e89e00c0c4e11fc43922eadae36e6480",
+            "entryDllName": "GakuMarket.dll",
+            "minLoaderVersion": ">=1.2.0",
+            "abiVersion": 1
+          },
+          "latestPrerelease": null
+        }
+      ],
+      "releases": [
+        {
+          "tag": "v1.0.2",
+          "version": "1.0.2",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-09T10:33:13Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMarket v1.0.2",
+          "assetName": "GakuMarket-v1.0.2-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.2/GakuMarket-v1.0.2-win-x64.zip",
+          "sizeBytes": 872710,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "14d66d4d6b35f59eb346764305d827db6bec81c1b95419a001a265d85c587086",
+          "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.2/SHA256SUMS.txt",
+          "entryDllSha256": "47b8f1f63620c3e060289ee322fdd3e5e89e00c0c4e11fc43922eadae36e6480",
+          "entryDllName": "GakuMarket.dll",
+          "minLoaderVersion": ">=1.2.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v1.0.1",
+          "version": "1.0.1",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-08T15:38:53Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMarket v1.0.1",
+          "assetName": "GakuMarket-v1.0.1-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.1/GakuMarket-v1.0.1-win-x64.zip",
+          "sizeBytes": 866033,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "be0a843df19de1543d9d5b66466382adf431b0795a0998ee37e5995332f53add",
+          "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.1/SHA256SUMS.txt",
+          "entryDllSha256": "6f9e72a8b90e70ce8e36232534037d31ab0383f30dfd683ad8163ee34ddf75db",
+          "entryDllName": "GakuMarket.dll",
+          "minLoaderVersion": ">=1.2.0",
+          "abiVersion": 1
+        },
+        {
+          "tag": "v1.0.0",
+          "version": "1.0.0",
+          "prerelease": false,
+          "effectivePrerelease": false,
+          "publishedAt": "2026-12-08T14:42:22Z",
+          "channel": "main",
+          "targetCommitish": "main",
+          "releaseTitle": "GakuMarket v1.0.0",
+          "assetName": "GakuMarket-v1.0.0-win-x64.zip",
+          "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.0/GakuMarket-v1.0.0-win-x64.zip",
+          "sizeBytes": 831692,
+          "assetKind": "zip",
+          "heuristicAsset": false,
+          "sha256": "5be9fd0cd2afbf5b8769023f1612167069a6995b82f10c183804ebf5d0031bfa",
+          "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.0/SHA256SUMS.txt",
+          "entryDllSha256": "92666b4ffd8c18aaa8bb84b6acb6fad963f0cf2e3dbc2f500ca35cb629392ac4",
+          "entryDllName": "GakuMarket.dll",
+          "minLoaderVersion": ">=1.2.0",
+          "abiVersion": 1
+        }
+      ],
+      "latestRelease": {
+        "tag": "v1.0.2",
+        "version": "1.0.2",
+        "prerelease": false,
+        "effectivePrerelease": false,
+        "publishedAt": "2026-12-09T10:33:13Z",
+        "channel": "main",
+        "targetCommitish": "main",
+        "releaseTitle": "GakuMarket v1.0.2",
+        "assetName": "GakuMarket-v1.0.2-win-x64.zip",
+        "downloadUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.2/GakuMarket-v1.0.2-win-x64.zip",
+        "sizeBytes": 872710,
+        "assetKind": "zip",
+        "heuristicAsset": false,
+        "sha256": "14d66d4d6b35f59eb346764305d827db6bec81c1b95419a001a265d85c587086",
+        "checksumAssetUrl": "https://github.com/Gaku-Mod-Tools/GakuMarket/releases/download/v1.0.2/SHA256SUMS.txt",
+        "entryDllSha256": "47b8f1f63620c3e060289ee322fdd3e5e89e00c0c4e11fc43922eadae36e6480",
+        "entryDllName": "GakuMarket.dll",
+        "minLoaderVersion": ">=1.2.0",
+        "abiVersion": 1
+      }
+    }
+  ]
+}
